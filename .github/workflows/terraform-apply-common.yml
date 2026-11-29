@@ -1,3 +1,4 @@
+
 name: Terraform Apply Common Flow
 
 on:
@@ -7,22 +8,14 @@ on:
         required: true
         type: string
 
-    secrets:
-      AWS_ROLE_ARN:
-        required: true
-      region:
-        required: true
-
 permissions:
   id-token: write
   contents: read
 
 jobs:
   terraform-apply:
-    name: Terraform Apply - ${{ inputs.environment }}
+    name: Terraform Apply ${{ inputs.environment }}
     runs-on: ubuntu-latest
-
-    environment: us-east-1
 
     steps:
       - name: Checkout
@@ -32,13 +25,16 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: us-east-1
+          aws-region: ap-south-1
 
       - name: Terraform Setup
         uses: hashicorp/setup-terraform@v3
 
       - name: Terraform Init
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} init
+
+      - name: Terraform Validate
+        run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate
 
       - name: Terraform Apply
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} apply -auto-approve
