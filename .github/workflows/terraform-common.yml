@@ -1,0 +1,33 @@
+name: Terraform Common Flow
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+       required: true
+       type: string
+
+
+jobs:
+  terraform:
+    name: Terraform ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Terraform Setup
+        uses: hashicorp/setup-terraform@v3 
+
+      - name: Terraform Format
+        run: terraform fmt -check -recursive
+        
+      - name: Terraform Init
+        run: terraform -chdir=terraform/environments/${{ inputs.environment }} init
+
+      - name: Terraform Validate
+        run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate -no-color
+
+      - name: Terraform Plan
+        run: terraform -chdir=terraform/environments/${{ inputs.environment }} plan -no-color
+       
