@@ -1,4 +1,4 @@
-name: Terraform ci workflow - DEV 
+name: Terraform CI Workflow - DEV
 
 on:
   push:
@@ -7,25 +7,24 @@ on:
     paths:
       - 'terraform/**'
       - '.github/workflows/terraform-common.yml'
-    
+      - '.github/workflows/terraform-ci-dev.yml'
+
   pull_request:
     branches:
       - development
     paths:
       - 'terraform/**'
       - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-ci-dev.yml'
 
 permissions:
   id-token: write
   contents: read
-  
+
 jobs:
   terraform-dev-ci:
-     name: Terraform CI Flow
-     uses: './.github/workflows/terraform-common.yml'
-     with:
+    name: Terraform CI Flow - DEV
+    uses: ./.github/workflows/terraform-common.yml
+    with:
       environment: dev
-
- 
-###################3
-# DEV Terraform CI testing
+    secrets: inherit
