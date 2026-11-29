@@ -3,19 +3,21 @@ name: Terraform ci workflow - DEV
 on:
   push:
     branches:
-      - dev_branch
+      - development
     paths:
       - 'terraform/**'
     
   pull_request:
     branches:
-      - dev_branch
+      - development
     paths:
       - 'terraform/**'
 
 jobs:
   terraform-dev-ci:
-    name: Terraform CI Flow
-    uses: './.github/workflows/terraform-common.yml'
-    with:
+     name: Terraform CI Flow
+     uses: './.github/workflows/terraform-common.yml'
+     with:
       environment: dev
+
+ 

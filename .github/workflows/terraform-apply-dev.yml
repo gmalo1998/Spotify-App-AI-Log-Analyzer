@@ -1,0 +1,17 @@
+name: Terraform Apply - DEV
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform-dev-apply:
+    uses: ./.github/workflows/terraform-apply-common.yml
+
+    with:
+      environment: dev
+
+    secrets: inherit
