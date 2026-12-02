@@ -1,0 +1,45 @@
+
+name: Terraform Workflow - PROD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-apply-common.yml'
+      - '.github/workflows/terraform-prod.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-apply-common.yml'
+      - '.github/workflows/terraform-prod.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+
+  # First: Run Terraform CI
+  terraform-prod-ci:
+    name: Terraform CI - PROD
+    uses: ./.github/workflows/terraform-common.yml
+    with:
+      environment: prod
+    secrets: inherit
+
+  # Second: Apply only after CI succeeds
+  terraform-prod-apply:
+    name: Terraform Apply - PROD
+    if: github.event_name == 'push'
+    needs: terraform-prod-ci
+    uses: ./.github/workflows/terraform-apply-common.yml
+    with:
+      environment: prod
+    secrets: inherit
