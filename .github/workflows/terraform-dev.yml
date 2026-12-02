@@ -1,0 +1,42 @@
+
+name: Terraform DEV Pipeline
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-apply-common.yml'
+      - '.github/workflows/terraform-dev.yml'
+
+  pull_request:
+    branches:
+      - development
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-apply-common.yml'
+      - '.github/workflows/terraform-dev.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform-dev-ci:
+    name: Terraform CI - DEV
+    uses: ./.github/workflows/terraform-common.yml
+    with:
+      environment: dev
+    secrets: inherit
+
+  terraform-dev-apply:
+    name: Terraform Apply - DEV
+    if: github.event_name == 'push'
+    needs: terraform-dev-ci
+    uses: ./.github/workflows/terraform-apply-common.yml
+    with:
+      environment: dev
+    secrets: inherit
