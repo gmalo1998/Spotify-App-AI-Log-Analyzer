@@ -30,7 +30,8 @@ jobs:
     uses: ./.github/workflows/terraform-common.yml
     with:
       environment: dev
-    secrets: inherit
+    secrets: 
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN_DEV }}
 
   terraform-dev-apply:
     name: Terraform Apply - DEV
@@ -39,4 +40,5 @@ jobs:
     uses: ./.github/workflows/terraform-apply-common.yml
     with:
       environment: dev
-    secrets: inherit
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN_DEV }}
