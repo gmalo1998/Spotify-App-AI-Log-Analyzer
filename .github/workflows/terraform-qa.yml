@@ -33,7 +33,7 @@ jobs:
     secrets:
       AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN_QA }}
 
-  terraform-dev-apply:
+  terraform-qa-apply:
     name: Terraform Apply - QA
     if: github.event_name == 'push'
     needs: terraform-qa-ci
