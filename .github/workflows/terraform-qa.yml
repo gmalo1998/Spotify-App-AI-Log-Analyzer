@@ -1,0 +1,44 @@
+
+name: Terraform QA Pipeline
+
+on:
+  push:
+    branches:
+      - qa
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-apply-common.yml'
+      - '.github/workflows/terraform-qa.yml'
+
+  pull_request:
+    branches:
+      - qa
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-apply-common.yml'
+      - '.github/workflows/terraform-qa.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform-dev-ci:
+    name: Terraform CI - QA
+    uses: ./.github/workflows/terraform-common.yml
+    with:
+      environment: qa
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN_QA }}
+
+  terraform-dev-apply:
+    name: Terraform Apply - QA
+    if: github.event_name == 'push'
+    needs: terraform-qa-ci
+    uses: ./.github/workflows/terraform-apply-common.yml
+    with:
+      environment: qa
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN_QA }}
