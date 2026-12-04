@@ -41,9 +41,9 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}     #aws iam role urn 
           aws-region: us-east-1
-          role-session-name: GitHubActions-Terraform-DEV
+          role-session-name: GitHubActions-Terraform-session
 
       - name: Verify AWS Authentication
         run: aws sts get-caller-identity
