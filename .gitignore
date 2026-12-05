@@ -7,3 +7,10 @@ dist-ssr/
 .DS_Store
 coverage/
 .vscode/
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
