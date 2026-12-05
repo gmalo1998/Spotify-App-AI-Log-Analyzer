@@ -1,0 +1,48 @@
+
+name: Terraform Shared Infrastructure Pipeline
+
+on:
+  pull_request:
+    branches:
+      #- main
+      - development
+      - qa
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-apply-common.yml'
+      - '.github/workflows/terraform-shared.yml'
+
+  push:
+    branches:
+     #- main
+      - development
+      - qa
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terraform-common.yml'
+      - '.github/workflows/terraform-apply-common.yml'
+      - '.github/workflows/terraform-shared.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform-shared-ci:
+    name: Terraform CI - SHARED
+    uses: ./.github/workflows/terraform-common.yml
+    with:
+      environment: shared
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN_SHARED }}
+
+  terraform-shared-apply:
+    name: Terraform Apply - SHARED
+    if: github.event_name == 'push'
+    needs: terraform-shared-ci
+    uses: ./.github/workflows/terraform-apply-common.yml
+    with:
+      environment: shared
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN_SHARED }}
