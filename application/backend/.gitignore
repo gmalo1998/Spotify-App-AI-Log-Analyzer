@@ -4,3 +4,7 @@ node_modules/
 coverage/
 .vscode/
 tmp/
+.env.*
+!.env.sample
+npm-debug.log
+.git

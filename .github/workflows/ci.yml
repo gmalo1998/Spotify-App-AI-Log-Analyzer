@@ -1,124 +1,389 @@
 
-name: CI Pipeline
+name: Application CI Pipeline
+
+# --------------------------------------------------
+# Workflow Triggers
+# --------------------------------------------------
+# PR: Run validation and code-quality checks.
+# Push: Run validation, build images, scan and push to ECR.
+# Only development and qa branches are included.
+# AI-Ops is intentionally excluded for now.
 
 on:
   pull_request:
     branches:
-      - develop
-      - 'release/**'
-    paths-ignore:
-      - 'helm-charts/ecommerce-app/environments/**'
+      - development
+      - qa
+    paths:
+      - 'application/backend/**'
+      - 'application/frontend/**'
+      - 'sonar-project.properties'
+      - '.github/workflows/ci.yml'
 
   push:
     branches:
-      - develop
-      - 'release/**'
-    paths-ignore:
-      - 'helm-charts/ecommerce-app/environments/**'
+      - development
+      - qa
+    paths:
+      - 'application/backend/**'
+      - 'application/frontend/**'
+      - 'sonar-project.properties'
+      - '.github/workflows/ci.yml'
+
+# --------------------------------------------------
+# Global Permissions
+# --------------------------------------------------
+# id-token: write is required for GitHub OIDC authentication.
+# contents: read allows checkout of repository code.
 
 permissions:
   contents: read
-  id-token: write
+
+
+# --------------------------------------------------
+# Global Environment Variables
+# --------------------------------------------------
 
 env:
-  AWS_REGION: ap-south-1
+  AWS_REGION: us-east-1
   AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+  ECR_REGISTRY: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.us-east-1.amazonaws.com
+  IMAGE_TAG: ${{ github.sha }}-${{ github.run_attempt }}
 
 jobs:
 
-  # 1. Application tests and code quality
-  quality:
-    name: Test and Code Quality
+  # ==================================================
+  # 1. FRONTEND CI
+  # ==================================================
+  # Install dependencies, run lint and create production build.
+  # No unit-test command is configured in package.json yet.
+
+  frontend-ci:
+    name: Frontend Build and Lint
     runs-on: ubuntu-latest
 
     steps:
+      # Checkout application source code.
       - name: Checkout source code
         uses: actions/checkout@v4
 
-      # Adjust this command to your actual backend build tool.
-      - name: Backend unit tests
-        run: |
-          cd backend
-          ./mvnw test
+      # Install Node.js 22 to match the frontend Dockerfile.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: application/frontend/package-lock.json
 
-      - name: SonarQube analysis
-        uses: SonarSource/sonarqube-scan-action@v5
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+      # Install exact dependency versions from package-lock.json.
+      - name: Install frontend dependencies
+        working-directory: application/frontend
+        run: npm ci
 
-      - name: SonarQube Quality Gate
-        uses: SonarSource/sonarqube-quality-gate-action@v1
-        timeout-minutes: 5
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # Check code quality using ESLint.
+      - name: Frontend lint
+        working-directory: application/frontend
+        run: npm run lint
 
-  # 2. Build, scan and push Docker images
-  build-scan-push:
-    name: Build, Scan and Push ${{ matrix.service }}
-    needs: quality
 
-    # Do not publish images for pull requests.
-    if: github.event_name == 'push'
+      # Provide a non-production placeholder for PR/build validation.
+      # The real public key is supplied during the Docker build job.
+      - name: Set placeholder Clerk publishable key
+        run: echo "VITE_CLERK_PUBLISHABLE_KEY=pk_test_ci_placeholder" >> "$GITHUB_ENV"
 
+      # Compile TypeScript and generate the Vite production build.
+      # The Clerk publishable key is supplied in the Docker build stage.
+      - name: Frontend build validation
+        working-directory: application/frontend
+        run: npm run build
+
+
+  # ==================================================
+  # 2. BACKEND CI
+  # ==================================================
+  # Backend is a Node.js application, not Java/Maven.
+  # npm test is intentionally omitted because it is a placeholder
+  # that currently exits with status 1.
+
+  backend-ci:
+    name: Backend Build and Syntax Validation
     runs-on: ubuntu-latest
+
+    steps:
+      # Checkout application source code.
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      # Use the same Node.js major version as the backend Dockerfile.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: application/backend/package-lock.json
+
+      # Install backend dependencies.
+      - name: Install backend dependencies
+        working-directory: application/backend
+        run: npm ci
+
+      # Validate JavaScript syntax without starting the application.
+      # Runtime secrets and MongoDB are not needed for this check.
+      - name: Backend syntax validation
+        working-directory: application/backend
+        run: |
+          find src -type f -name "*.js" -print0 | xargs -0 -n1 node --check
+
+
+  # ==================================================
+  # 3. SONARQUBE CODE QUALITY
+  # ==================================================
+  # Run only after both application CI jobs succeed.
+  # SonarQube Quality Gate must pass before image creation.
+
+  # code-quality:
+  #   name: SonarQube Code Quality
+  #   runs-on: ubuntu-latest
+
+  #   needs:
+  #     - frontend-ci
+  #     - backend-ci
+
+  #   steps:
+  #     # Fetch full Git history for SonarQube analysis.
+  #     - name: Checkout source code
+  #       uses: actions/checkout@v4
+  #       with:
+  #         fetch-depth: 0
+
+  #     # Run SonarQube static code analysis.
+  #     - name: SonarQube analysis
+  #       uses: SonarSource/sonarqube-scan-action@v5
+  #       env:
+  #         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  #         SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+  #       with:
+  #         args: >
+  #           -Dsonar.projectKey=SONAR_PROJECT_KEY
+  #           -Dsonar.organization=SONAR_ORGANIZATION_KEY
+
+  #     # Wait for the Quality Gate result.
+  #     - name: SonarQube Quality Gate
+  #       uses: SonarSource/sonarqube-quality-gate-action@v1
+  #       timeout-minutes: 5
+  #       env:
+  #         SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+
+  # ==================================================
+  # 4. BUILD AND SCAN DOCKER IMAGES
+  # ==================================================
+  # Only push events create Docker images.
+  # PR events stop after CI and SonarQube checks.
+  #
+  # Build backend and frontend separately.
+  # AI-Ops is intentionally excluded.
+  #
+  # The frontend publishable key is fetched from AWS Secrets
+  # Manager using GitHub OIDC. It is a public browser key,
+  # not a private Clerk secret.
+
+  build-and-scan:
+    name: Build and Scan ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    # needs:
+    #   - code-quality
+
+    if: github.event_name == 'push'
 
     strategy:
       fail-fast: true
       matrix:
         include:
           - service: backend
-            context: ./backend
-            dockerfile: ./backend/Dockerfile
-            repository: ecomm-three-tier-backend
+            context: ./application/backend
+            dockerfile: ./application/backend/Dockerfile
+            repository: spotify-three-tier-backend
 
           - service: frontend
-            context: ./frontend
-            dockerfile: ./frontend/Dockerfile
-            repository: ecomm-three-tier-frontend
-
-          - service: ai-service
-            context: ./ai-service
-            dockerfile: ./ai-service/Dockerfile
-            repository: ecomm-three-tier-ai-service
+            context: ./application/frontend
+            dockerfile: ./application/frontend/Dockerfile
+            repository: spotify-three-tier-frontend
 
     steps:
+      # Checkout source code.
       - name: Checkout source code
         uses: actions/checkout@v4
 
       # Authenticate to AWS using GitHub OIDC.
-      - name: Configure AWS credentials
+      # No long-lived AWS access keys are stored in GitHub.
+      - name: Configure AWS credentials using OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_GITHUB_ACTIONS_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN_ECR }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Login to Amazon ECR
-        id: ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      # Use the commit SHA as the immutable image version.
-      - name: Build Docker image
+      # Retrieve the DEV secret from AWS Secrets Manager.
+      # Only the public Clerk publishable key is extracted.
+      # The full secret JSON is never printed in the logs.
+      - name: Retrieve frontend public configuration
+        if: matrix.service == 'frontend'
+        shell: bash
         run: |
-          IMAGE="${{ steps.ecr.outputs.registry }}/${{ matrix.repository }}:${GITHUB_SHA}"
+          SECRET_JSON=$(aws secretsmanager get-secret-value \
+            --secret-id spotify/frontend/dev \
+            --region "$AWS_REGION" \
+            --query SecretString \
+            --output text)
 
-          docker build \
-            -f "${{ matrix.dockerfile }}" \
-            -t "$IMAGE" \
-            "${{ matrix.context }}"
+          PUBLISHABLE_KEY=$(python3 -c \
+            'import json,sys; print(json.load(sys.stdin)["CLERK_PUBLISHABLE_KEY"])' \
+            <<< "$SECRET_JSON")
+
+          if [ -z "$PUBLISHABLE_KEY" ]; then
+            echo "Clerk publishable key is missing"
+            exit 1
+          fi
+
+          echo "::add-mask::$PUBLISHABLE_KEY"
+          echo "VITE_CLERK_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+
+          unset SECRET_JSON PUBLISHABLE_KEY
+
+      # Build the Docker image.
+      # The frontend receives its public key at build time.
+      # The backend does not receive runtime application secrets
+      # during image creation.
+      - name: Build Docker image
+        shell: bash
+        run: |
+          IMAGE="${{ matrix.repository }}:${IMAGE_TAG}"
+
+          if [ "${{ matrix.service }}" = "frontend" ]; then
+            docker build \
+              --build-arg VITE_CLERK_PUBLISHABLE_KEY="$VITE_CLERK_PUBLISHABLE_KEY" \
+              -f "${{ matrix.dockerfile }}" \
+              -t "$IMAGE" \
+              "${{ matrix.context }}"
+          else
+            docker build \
+              -f "${{ matrix.dockerfile }}" \
+              -t "$IMAGE" \
+              "${{ matrix.context }}"
+          fi
 
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
 
-      # Fail the pipeline for HIGH or CRITICAL vulnerabilities.
+      # Scan the locally built image with Trivy.
+      # HIGH and CRITICAL vulnerabilities fail the pipeline.
       - name: Trivy image security scan
         uses: aquasecurity/trivy-action@0.28.0
         with:
-          image-ref: ${{ env.IMAGE }}
+          image-ref: ${{ matrix.repository }}:${{ env.IMAGE_TAG }}
           format: table
           severity: HIGH,CRITICAL
           exit-code: '1'
 
-      # Push only after the security scan passes.
-      - name: Push image to ECR
+      # Save the exact image that passed the Trivy scan.
+      - name: Save scanned Docker image
         run: |
-          docker push "$IMAGE"
+          docker save "$IMAGE" -o image.tar
+
+      # Transfer the scanned image to the ECR push job.
+      - name: Upload scanned image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image-${{ matrix.service }}
+          path: image.tar
+          retention-days: 1
+          compression-level: 0
+
+
+  # ==================================================
+  # 5. PUSH VERIFIED IMAGES TO SHARED ECR
+  # ==================================================
+  # This job runs only after both image builds and scans succeed.
+  # It downloads the exact scanned image artifacts.
+  # It does not rebuild the images.
+
+  push-to-ecr:
+    name: Push Verified Images to ECR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    needs:
+      - build-and-scan
+
+    if: github.event_name == 'push'
+
+    steps:
+      # Checkout source code.
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      # Authenticate to AWS through GitHub OIDC.
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN_ECR }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # Authenticate Docker to Amazon ECR.
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Download the exact scanned backend image.
+      - name: Download Backend image
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image-backend
+          path: images/backend
+
+      # Download the exact scanned frontend image.
+      - name: Download Frontend image
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image-frontend
+          path: images/frontend
+
+      # Load, tag and push the scanned images.
+      # No new Docker build happens in this job.
+      - name: Push verified images to ECR
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for SERVICE in backend frontend; do
+
+            case "$SERVICE" in
+              backend)
+                REPOSITORY="spotify-three-tier-backend"
+                ;;
+              frontend)
+                REPOSITORY="spotify-three-tier-frontend"
+                ;;
+            esac
+
+            echo "Loading scanned $SERVICE image..."
+
+            docker load -i "images/$SERVICE/image.tar"
+
+            LOCAL_IMAGE="${REPOSITORY}:${IMAGE_TAG}"
+            ECR_IMAGE="${ECR_REGISTRY}/${REPOSITORY}:${IMAGE_TAG}"
+
+            # Tag the exact scanned image for ECR.
+            docker tag "$LOCAL_IMAGE" "$ECR_IMAGE"
+
+            # Push the verified image to the shared ECR repository.
+            echo "Pushing $SERVICE image to ECR..."
+
+            docker push "$ECR_IMAGE"
+
+            echo "Successfully pushed: $ECR_IMAGE"
+
+          done

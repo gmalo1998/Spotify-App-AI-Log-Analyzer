@@ -1,3 +1,4 @@
+
 import express from "express";
 import dotenv from "dotenv";
 import { clerkMiddleware } from "@clerk/express";
@@ -8,8 +9,10 @@ import cors from "cors";
 import cron from "node-cron";
 import fs from "fs";
 
+import { loadSecrets } from "./lib/secrets.js";
 import { connectDB } from "./lib/db.js";
 import { initializeSocket } from "./lib/socket.js";
+
 import userRoutes from "./routes/user.route.js";
 import authRoutes from "./routes/auth.route.js";
 import adminRoutes from "./routes/admin.route.js";
@@ -18,11 +21,12 @@ import albumRoutes from "./routes/album.route.js";
 import statsRoutes from "./routes/stat.route.js";
 import searchRoutes from "./routes/search.route.js";
 
+// Load local environment variables
 dotenv.config();
 
 const __dirname = path.resolve();
 const app = express();
-const PORT = process.env.PORT;
+const PORT = process.env.PORT || 8080;
 
 const httpServer = createServer(app);
 initializeSocket(httpServer);
@@ -36,6 +40,7 @@ app.use(
 
 app.use(express.json());
 app.use(clerkMiddleware());
+
 app.use(
   fileUpload({
     useTempFiles: true,
@@ -48,6 +53,7 @@ app.use(
 );
 
 const tempDir = path.join(process.cwd(), "tmp");
+
 cron.schedule("0 * * * *", () => {
   if (fs.existsSync(tempDir)) {
     fs.readdir(tempDir, (err, files) => {
@@ -55,8 +61,9 @@ cron.schedule("0 * * * *", () => {
         console.log("error", err);
         return;
       }
+
       for (const file of files) {
-        fs.unlink(path.join(tempDir, file), (err) => {});
+        fs.unlink(path.join(tempDir, file), () => {});
       }
     });
   }
@@ -72,8 +79,11 @@ app.use("/api/search", searchRoutes);
 
 if (process.env.NODE_ENV === "production") {
   app.use(express.static(path.join(__dirname, "../frontend/dist")));
+
   app.get("*", (req, res) => {
-    res.sendFile(path.resolve(__dirname, "../frontend", "dist", "index.html"));
+    res.sendFile(
+      path.resolve(__dirname, "../frontend", "dist", "index.html"),
+    );
   });
 }
 
@@ -86,7 +96,19 @@ app.use((err, req, res, next) =>
   }),
 );
 
-httpServer.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-  connectDB();
-});
+const startServer = async () => {
+  try {
+    // Load runtime secrets from AWS Secrets Manager
+    await loadSecrets();
+
+    httpServer.listen(PORT, () => {
+      console.log(`Server is running on port ${PORT}`);
+      connectDB();
+    });
+  } catch (error) {
+    console.error("Failed to load application secrets:", error.message);
+    process.exit(1);
+  }
+};
+
+startServer();

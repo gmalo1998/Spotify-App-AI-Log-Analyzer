@@ -121,9 +121,12 @@ const AddSongDialog = () => {
       
       setSongDialogOpen(false);
       toast.success("Song added successfully");
-    } catch (error: any) {
-      toast.error("Failed to add song: " + error.message);
-    } finally {
+    }  catch (error: unknown) {
+  const errorMessage =
+    error instanceof Error ? error.message : "Unknown error";
+
+  toast.error("Failed to create song: " + errorMessage);
+}finally {
       setIsLoading(false);
     }
   };
