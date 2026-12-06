@@ -16,7 +16,7 @@ interface MusicStore {
   trendingSongs: Song[];
 
   fetchAlbums: () => Promise<void>;
-  fetchAlbumById: (id: String) => Promise<void>;
+  fetchAlbumById: (id: string) => Promise<void>;
 
   fetchSongs: () => Promise<void>;
   fetchStats: () => Promise<void>;

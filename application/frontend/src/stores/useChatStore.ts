@@ -1,13 +1,15 @@
+
 import { axiosInstance } from "@/lib/axios";
 import type { Message, User } from "@/types";
 import { create } from "zustand";
-import { io } from "socket.io-client";
+import { io, type Socket } from "socket.io-client";
+import axios from "axios";
 
 interface ChatStore {
   users: User[];
   isLoading: boolean;
   error: string | null;
-  socket: any;
+  socket: Socket;
   isConnected: boolean;
   onlineUsers: Set<string>;
   userActivities: Map<string, string>;
@@ -25,16 +27,28 @@ interface ChatStore {
 const baseURL =
   import.meta.env.MODE === "development" ? "http://localhost:8080" : "/";
 
-const socket = io(baseURL, {
-  autoConnect: false, // only connect if user is authenticated
+const socket: Socket = io(baseURL, {
+  autoConnect: false,
   withCredentials: true,
 });
+
+const getErrorMessage = (error: unknown): string => {
+  if (axios.isAxiosError<{ message?: string }>(error)) {
+    return error.response?.data?.message ?? error.message;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return "An unexpected error occurred";
+};
 
 export const useChatStore = create<ChatStore>((set, get) => ({
   users: [],
   isLoading: false,
   error: null,
-  socket: socket,
+  socket,
   isConnected: false,
   onlineUsers: new Set(),
   userActivities: new Map(),
@@ -45,11 +59,12 @@ export const useChatStore = create<ChatStore>((set, get) => ({
 
   fetchUsers: async () => {
     set({ isLoading: true, error: null });
+
     try {
-      const response = await axiosInstance.get("/users");
+      const response = await axiosInstance.get<User[]>("/users");
       set({ users: response.data });
-    } catch (error: any) {
-      set({ error: error.response.data.message });
+    } catch (error: unknown) {
+      set({ error: getErrorMessage(error) });
     } finally {
       set({ isLoading: false });
     }
@@ -70,16 +85,16 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         set({ userActivities: new Map(activities) });
       });
 
-      socket.on("user_connected", (userId: string) => {
+      socket.on("user_connected", (connectedUserId: string) => {
         set((state) => ({
-          onlineUsers: new Set([...state.onlineUsers, userId]),
+          onlineUsers: new Set([...state.onlineUsers, connectedUserId]),
         }));
       });
 
-      socket.on("user_disconnected", (userId: string) => {
+      socket.on("user_disconnected", (disconnectedUserId: string) => {
         set((state) => {
           const newOnlineUsers = new Set(state.onlineUsers);
-          newOnlineUsers.delete(userId);
+          newOnlineUsers.delete(disconnectedUserId);
           return { onlineUsers: newOnlineUsers };
         });
       });
@@ -96,7 +111,10 @@ export const useChatStore = create<ChatStore>((set, get) => ({
         }));
       });
 
-      socket.on("activity_updated", ({ userId, activity }) => {
+      socket.on("activity_updated", ({ userId, activity }: {
+        userId: string;
+        activity: string;
+      }) => {
         set((state) => {
           const newActivities = new Map(state.userActivities);
           newActivities.set(userId, activity);
@@ -115,20 +133,20 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     }
   },
 
-  sendMessage: async (receiverId, senderId, content) => {
-    const socket = get().socket;
-    if (!socket) return;
-
+  sendMessage: (receiverId, senderId, content) => {
     socket.emit("send_message", { receiverId, senderId, content });
   },
 
-  fetchMessages: async (userId: string) => {
+  fetchMessages: async (userId) => {
     set({ isLoading: true, error: null });
+
     try {
-      const response = await axiosInstance.get(`/users/messages/${userId}`);
+      const response = await axiosInstance.get<Message[]>(
+        `/users/messages/${userId}`
+      );
       set({ messages: response.data });
-    } catch (error: any) {
-      set({ error: error.response.data.message });
+    } catch (error: unknown) {
+      set({ error: getErrorMessage(error) });
     } finally {
       set({ isLoading: false });
     }
