@@ -288,7 +288,7 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
 
-      # Save the exact image that passed the Trivy scan.
+      # Save the exact image that passed the Trivy scan.....
       - name: Save scanned Docker image
         run: |
           docker save "$IMAGE" -o image.tar
