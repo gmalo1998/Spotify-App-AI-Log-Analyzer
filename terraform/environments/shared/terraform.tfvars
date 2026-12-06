@@ -8,5 +8,8 @@ repository_names = [
 secret_names = [
   "spotify/backend/dev",
   "spotify/backend/qa",
-  "spotify/backend/prod"
+  "spotify/backend/prod",
+  "spotify/frontend/dev",
+  "spotify/frontend/qa",
+  "spotify/frontend/prod"
 ]
