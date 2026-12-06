@@ -241,7 +241,7 @@ jobs:
             --output text)
 
           PUBLISHABLE_KEY=$(python3 -c \
-            'import json,sys; print(json.load(sys.stdin)["CLERK_PUBLISHABLE_KEY"])' \
+            'import json,sys; print(json.load(sys.stdin)["VITE_CLERK_PUBLISHABLE_KEY"])' \
             <<< "$SECRET_JSON")
 
           if [ -z "$PUBLISHABLE_KEY" ]; then
