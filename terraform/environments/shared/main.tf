@@ -19,3 +19,10 @@ module "ecr" {
 
   repository_names = var.repository_names
 }
+
+
+module "secrets_manager" {
+  source = "../../modules/secrets-manager"
+
+  secret_names = var.secret_names
+}
