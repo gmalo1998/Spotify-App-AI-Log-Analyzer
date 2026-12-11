@@ -1,4 +1,4 @@
-secret_names = [ 
-    "spotify/backend/qa",
-    "spotify/frontend/qa"
- ]
+secret_names = [
+  "spotify/backend/qa",
+  "spotify/frontend/qa"
+]
