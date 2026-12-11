@@ -5,3 +5,11 @@ resource "aws_s3_bucket" "mys3bucket" {
     Environment = "dev"
   }
 }
+
+module "secrets_manager" {
+  source = "../../modules/secrets-manager"
+
+  environment = "dev"
+
+  secret_names = var.secret_names
+}
