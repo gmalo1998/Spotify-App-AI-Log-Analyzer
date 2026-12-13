@@ -20,15 +20,41 @@ on:
       GITOPS_TOKEN:
         required: true
 
+permissions:
+  contents: write
+
 jobs:
   update-helm-values:
     name: Update ${{ inputs.environment }} image versions
     runs-on: ubuntu-latest
 
-    # Configure required reviewers on these GitHub Environments.
     environment: ${{ inputs.environment }}
 
     steps:
+      - name: Validate inputs
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          GIT_REF: ${{ inputs.git_ref }}
+        run: |
+          case "$ENVIRONMENT" in
+            dev|qa|prod) ;;
+            *)
+              echo "Invalid environment: $ENVIRONMENT"
+              exit 1
+              ;;
+          esac
+
+          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+            echo "Invalid image tag"
+            exit 1
+          fi
+
+          if [[ -z "$GIT_REF" ]]; then
+            echo "Git ref cannot be empty"
+            exit 1
+          fi
+
       - name: Checkout GitOps configuration
         uses: actions/checkout@v4
         with:
@@ -38,7 +64,7 @@ jobs:
       - name: Install PyYAML
         run: pip install pyyaml
 
-      - name: Update image tags
+      - name: Validate and update Helm values
         env:
           ENVIRONMENT: ${{ inputs.environment }}
           IMAGE_TAG: ${{ inputs.image_tag }}
@@ -52,15 +78,31 @@ jobs:
 
           path = f"helm-charts/ecommerce-app/environments/{env}.yaml"
 
+          if not os.path.isfile(path):
+              raise SystemExit(f"Helm values file not found: {path}")
+
           with open(path, "r") as f:
               values = yaml.safe_load(f)
 
-          # Expected Helm values structure:
-          # backend.image.tag
-          # frontend.image.tag
-          # aiService.image.tag
+          if not isinstance(values, dict):
+              raise SystemExit("Invalid Helm values YAML structure")
 
-          for service in ["backend", "frontend", "aiService"]:
+          services = ["backend", "frontend", "aiService"]
+
+          for service in services:
+              if service not in values:
+                  raise SystemExit(f"Missing service: {service}")
+
+              if not isinstance(values[service], dict):
+                  raise SystemExit(f"Invalid structure for {service}")
+
+              if not isinstance(values[service].get("image"), dict):
+                  raise SystemExit(f"Missing image configuration for {service}")
+
+              if "tag" not in values[service]["image"]:
+                  raise SystemExit(f"Missing image.tag for {service}")
+
+          for service in services:
               values[service]["image"]["tag"] = tag
 
           with open(path, "w") as f:
@@ -70,16 +112,20 @@ jobs:
           PY
 
       - name: Commit and push GitOps change
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          GIT_REF: ${{ inputs.git_ref }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add helm-charts/ecommerce-app/environments/
+          git add "helm-charts/ecommerce-app/environments/${ENVIRONMENT}.yaml"
 
           if git diff --cached --quiet; then
             echo "No changes to commit."
             exit 0
           fi
 
-          git commit -m "deploy: promote ${{ inputs.image_tag }} to ${{ inputs.environment }}"
-          git push origin HEAD:${{ inputs.git_ref }}
+          git commit -m "deploy: promote ${IMAGE_TAG} to ${ENVIRONMENT}"
+          git push origin "HEAD:${GIT_REF}"
