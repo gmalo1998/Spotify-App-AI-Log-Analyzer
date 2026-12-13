@@ -21,6 +21,9 @@ jobs:
     name: Terraform Apply ${{ inputs.environment }}
     runs-on: ubuntu-latest
 
+    environment:
+      name: ${{ inputs.environment }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -35,10 +38,16 @@ jobs:
         uses: hashicorp/setup-terraform@v3
 
       - name: Terraform Init
-        run: terraform -chdir=terraform/environments/${{ inputs.environment }} init
+        run: terraform -chdir=terraform/environments/${{ inputs.environment }} init -no-color
 
       - name: Terraform Validate
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate
 
+      - name: Download Terraform Plan
+        uses: actions/download-artifact@v4
+        with:
+         name: tfplan-${{ inputs.environment }}-${{ github.sha }}
+         path: terraform/environments/${{ inputs.environment }}
+
       - name: Terraform Apply
-        run: terraform -chdir=terraform/environments/${{ inputs.environment }} apply -auto-approve
+        run: terraform -chdir=terraform/environments/${{ inputs.environment }} apply -input=false -no-color -auto-approve tfplan
