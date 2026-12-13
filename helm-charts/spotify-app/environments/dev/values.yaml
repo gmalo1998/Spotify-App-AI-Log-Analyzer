@@ -1,0 +1,19 @@
+
+backend:
+  replicaCount: 1
+
+  image:
+    tag: "REPLACE_WITH_DEV_GIT_SHA"
+
+  env:
+    AWS_REGION: us-east-1
+    AWS_SECRETS_MANAGER_SECRET_ID: "spotify/backend/dev"
+
+frontend:
+  replicaCount: 1
+
+  image:
+    tag: "REPLACE_WITH_DEV_GIT_SHA"
+
+  config:
+    clerkPublishableKey: "REPLACE_WITH_DEV_CLERK_PUBLISHABLE_KEY"
