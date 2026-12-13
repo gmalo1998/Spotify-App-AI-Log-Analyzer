@@ -1,0 +1,129 @@
+
+# Global chart settings
+nameOverride: ""
+fullnameOverride: ""
+
+imagePullSecrets: []
+
+# Backend ServiceAccount configuration
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: "spotify-backend-sa"
+
+# Backend configuration
+backend:
+  replicaCount: 1
+
+  image:
+    repository: "975324005004.dkr.ecr.us-east-1.amazonaws.com/spotify-three-tier-backend"
+    tag: ""
+    pullPolicy: IfNotPresent
+
+  containerPort: 8080
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  env:
+    AWS_REGION: us-east-1
+    AWS_SECRETS_MANAGER_SECRET_ID: ""
+
+  startupProbe:
+    httpGet:
+      path: /health/live
+      port: http
+    failureThreshold: 30
+    periodSeconds: 10
+
+  livenessProbe:
+    httpGet:
+      path: /health/live
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  readinessProbe:
+    httpGet:
+      path: /health/ready
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  podSecurityContext:
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  tempVolume:
+    enabled: true
+    mountPath: /app/tmp
+    sizeLimit: 512Mi
+
+# Frontend configuration
+frontend:
+  replicaCount: 1
+
+  image:
+    repository: "975324005004.dkr.ecr.us-east-1.amazonaws.com/spotify-three-tier-frontend"
+    tag: ""
+    pullPolicy: IfNotPresent
+
+  containerPort: 80
+
+  service:
+    type: ClusterIP
+    port: 80
+
+  config:
+    clerkPublishableKey: ""
+
+  livenessProbe:
+    httpGet:
+      path: /
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  readinessProbe:
+    httpGet:
+      path: /
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+# Common scheduling configuration
+nodeSelector: {}
+tolerations: []
+affinity: {}

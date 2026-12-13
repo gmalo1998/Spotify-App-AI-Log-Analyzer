@@ -1,0 +1,62 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "spotify-app.fullname" . }}-backend
+  labels:
+    app.kubernetes.io/name: {{ include "spotify-app.name" . }}
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: backend
+    spec:
+      serviceAccountName: {{ include "spotify-app.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.backend.podSecurityContext | nindent 8 }}
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ required "backend.image.tag is required" .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.containerPort }}
+              protocol: TCP
+          env:
+            - name: AWS_REGION
+              value: {{ .Values.backend.env.AWS_REGION | quote }}
+            - name: AWS_SECRETS_MANAGER_SECRET_ID
+              value: {{ required "backend.env.AWS_SECRETS_MANAGER_SECRET_ID is required" .Values.backend.env.AWS_SECRETS_MANAGER_SECRET_ID | quote }}
+          startupProbe:
+            {{- toYaml .Values.backend.startupProbe | nindent 12 }}
+          livenessProbe:
+            {{- toYaml .Values.backend.livenessProbe | nindent 12 }}
+          readinessProbe:
+            {{- toYaml .Values.backend.readinessProbe | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.backend.securityContext | nindent 12 }}
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}
+          {{- if .Values.backend.tempVolume.enabled }}
+          volumeMounts:
+            - name: backend-temp
+              mountPath: {{ .Values.backend.tempVolume.mountPath }}
+          {{- end }}
+      {{- if .Values.backend.tempVolume.enabled }}
+      volumes:
+        - name: backend-temp
+          emptyDir:
+            sizeLimit: {{ .Values.backend.tempVolume.sizeLimit }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
