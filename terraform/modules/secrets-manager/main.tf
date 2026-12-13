@@ -9,7 +9,7 @@ resource "aws_secretsmanager_secret" "this" {
 
   tags = {
     ManagedBy   = "Terraform"
-    Environment = "Shared"
+    Environment = var.environment
     Project     = "Spotify"
   }
 }

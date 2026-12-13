@@ -7,3 +7,11 @@ resource "aws_s3_bucket" "mys3bucket" {
 }
 
 ######******#############
+
+module "secrets_manager" {
+  source = "../../modules/secrets-manager"
+
+  environment = "qa"
+
+  secret_names = var.secret_names
+}
