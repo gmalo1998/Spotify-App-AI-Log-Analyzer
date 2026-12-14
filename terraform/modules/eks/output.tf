@@ -46,3 +46,12 @@ output "node_group_role_arn" {
   description = "IAM role ARN used by EKS worker nodes"
   value       = aws_iam_role.node_group.arn
 }
+
+# -----------------------------------------
+# EKS Cluster ARN
+# -----------------------------------------
+
+output "cluster_arn" {
+  description = "ARN of the EKS cluster"
+  value       = aws_eks_cluster.main.arn
+}
