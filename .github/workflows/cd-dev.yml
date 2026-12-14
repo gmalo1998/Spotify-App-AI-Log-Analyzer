@@ -2,6 +2,14 @@
 name: CD - Development
 
 on:
+  # Automatic call from CI pipeline
+  workflow_call:
+    inputs:
+      image_tag:
+        required: true
+        type: string
+
+  # Manual trigger for emergency or redeployment
   workflow_dispatch:
     inputs:
       image_tag:
