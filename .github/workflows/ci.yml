@@ -312,7 +312,9 @@ jobs:
       - push-to-ecr
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/development'
-
+    
+    permissions:
+      contents: write
     uses: ./.github/workflows/cd-dev.yml
 
     with:
