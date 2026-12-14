@@ -1,78 +1,71 @@
 
 # -----------------------------------------
-# EKS Cluster IAM Role
+# DEV Backend Pod Identity IAM Role
 # -----------------------------------------
 
-resource "aws_iam_role" "cluster" {
-  name = "${var.cluster_name}-cluster-role"
+resource "aws_iam_role" "backend_dev_pod_identity" {
+  name = "spotify-backend-dev-pod-identity-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
 
-    Statement = [{
-      Effect = "Allow"
+    Statement = [
+      {
+        Effect = "Allow"
 
-      Principal = {
-        Service = "eks.amazonaws.com"
+        Principal = {
+          Service = "pods.eks.amazonaws.com"
+        }
+
+        Action = [
+          "sts:AssumeRole",
+          "sts:TagSession"
+        ]
+
+        Condition = {
+          StringEquals = {
+            "aws:RequestTag/kubernetes-namespace" = "dev"
+            "aws:RequestTag/kubernetes-service-account" = "spotify-backend-sa"
+          }
+
+          ArnEquals = {
+            "aws:SourceArn" = "arn:aws:eks:us-east-1:975324005004:cluster/spotify-eks"
+          }
+        }
       }
-
-      Action = "sts:AssumeRole"
-    }]
+    ]
   })
 
   tags = {
-    Name    = "${var.cluster_name}-cluster-role"
-    Project = "Spotify"
+    Name        = "spotify-backend-dev-pod-identity-role"
+    Environment = "dev"
+    Project     = "Spotify"
+    ManagedBy   = "Terraform"
   }
 }
 
-resource "aws_iam_role_policy_attachment" "cluster" {
-  role       = aws_iam_role.cluster.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
-}
-
 # -----------------------------------------
-# EKS Node Group IAM Role
+# DEV Backend Secrets Manager Permissions
 # -----------------------------------------
 
-resource "aws_iam_role" "node_group" {
-  name = "${var.cluster_name}-node-group-role"
+resource "aws_iam_role_policy" "backend_dev_secrets" {
+  name = "spotify-backend-dev-secrets-policy"
+  role = aws_iam_role.backend_dev_pod_identity.id
 
-  assume_role_policy = jsonencode({
+  policy = jsonencode({
     Version = "2012-10-17"
 
-    Statement = [{
-      Effect = "Allow"
+    Statement = [
+      {
+        Effect = "Allow"
 
-      Principal = {
-        Service = "ec2.amazonaws.com"
+        Action = [
+          "secretsmanager:GetSecretValue",
+          "secretsmanager:DescribeSecret"
+        ]
+
+        Resource = "arn:aws:secretsmanager:us-east-1:975324005004:secret:spotify/backend/dev-*"
       }
-
-      Action = "sts:AssumeRole"
-    }]
+    ]
   })
-
-  tags = {
-    Name    = "${var.cluster_name}-node-group-role"
-    Project = "Spotify"
-  }
-}
-
-# -----------------------------------------
-# Node Group Permissions
-# -----------------------------------------
-
-resource "aws_iam_role_policy_attachment" "worker_node" {
-  role       = aws_iam_role.node_group.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy"
-}
-
-resource "aws_iam_role_policy_attachment" "cni" {
-  role       = aws_iam_role.node_group.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy"
-}
-
-resource "aws_iam_role_policy_attachment" "ecr_read" {
-  role       = aws_iam_role.node_group.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
 }

@@ -1,3 +1,6 @@
+# -----------------------------------------
+# Backend
+# -----------------------------------------
 
 backend:
   replicaCount: 1
@@ -9,6 +12,11 @@ backend:
     AWS_REGION: us-east-1
     AWS_SECRETS_MANAGER_SECRET_ID: "spotify/backend/dev"
 
+
+# -----------------------------------------
+# Frontend
+# -----------------------------------------
+
 frontend:
   replicaCount: 1
 
@@ -17,3 +25,15 @@ frontend:
 
   config:
     clerkPublishableKey: "REPLACE_WITH_DEV_CLERK_PUBLISHABLE_KEY"
+
+
+# -----------------------------------------
+# Backend Service Account - IRSA
+# -----------------------------------------
+
+serviceAccount:
+  create: true
+  automount: false
+
+  annotations:
+    eks.amazonaws.com/role-arn: "REPLACE_WITH_BACKEND_DEV_IAM_ROLE_ARN"
