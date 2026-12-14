@@ -9,6 +9,10 @@ on:
         required: true
         type: string
 
+    secrets:
+      GITOPS_TOKEN:
+        required: true
+
   # Manual trigger for emergency or redeployment
   workflow_dispatch:
     inputs:

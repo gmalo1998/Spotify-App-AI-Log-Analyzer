@@ -76,7 +76,7 @@ jobs:
           env = os.environ["ENVIRONMENT"]
           tag = os.environ["IMAGE_TAG"]
 
-          path = f"helm-charts/ecommerce-app/environments/{env}.yaml"
+          path = f"helm-charts/spotify-app/environments/{env}/values.yaml"
 
           if not os.path.isfile(path):
               raise SystemExit(f"Helm values file not found: {path}")
@@ -87,7 +87,7 @@ jobs:
           if not isinstance(values, dict):
               raise SystemExit("Invalid Helm values YAML structure")
 
-          services = ["backend", "frontend", "aiService"]
+          services = ["backend", "frontend"]
 
           for service in services:
               if service not in values:
@@ -108,7 +108,7 @@ jobs:
           with open(path, "w") as f:
               yaml.safe_dump(values, f, sort_keys=False)
 
-          print(f"Updated {env} to image tag {tag}")
+          print(f"Updated {env} backend and frontend to image tag {tag}")
           PY
 
       - name: Commit and push GitOps change
@@ -120,7 +120,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add "helm-charts/ecommerce-app/environments/${ENVIRONMENT}.yaml"
+          git add "helm-charts/spotify-app/environments/${ENVIRONMENT}/values.yaml"
 
           if git diff --cached --quiet; then
             echo "No changes to commit."
