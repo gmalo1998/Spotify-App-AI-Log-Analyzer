@@ -1,3 +1,4 @@
+
 # -----------------------------------------
 # Backend
 # -----------------------------------------
@@ -11,6 +12,11 @@ backend:
   env:
     AWS_REGION: us-east-1
     AWS_SECRETS_MANAGER_SECRET_ID: "spotify/backend/dev"
+
+  service:
+    annotations:
+      alb.ingress.kubernetes.io/healthcheck-path: /health/ready
+      alb.ingress.kubernetes.io/success-codes: "200"
 
 
 # -----------------------------------------
@@ -26,14 +32,49 @@ frontend:
   config:
     clerkPublishableKey: "REPLACE_WITH_DEV_CLERK_PUBLISHABLE_KEY"
 
+  service:
+    annotations:
+      alb.ingress.kubernetes.io/healthcheck-path: /
+      alb.ingress.kubernetes.io/success-codes: "200"
+
 
 # -----------------------------------------
-# Backend Service Account - IRSA
+# Backend ServiceAccount - EKS Pod Identity
 # -----------------------------------------
 
 serviceAccount:
   create: true
   automount: false
+  name: "spotify-backend-sa"
+  annotations: {}
 
+
+# -----------------------------------------
+# AWS ALB Ingress - DEV
+# -----------------------------------------
+
+
+# -----------------------------------------
+# AWS ALB Ingress - DEV
+# -----------------------------------------
+
+ingress:
+  enabled: true
+  className: alb
+  groupName: spotify-dev
+  scheme: internet-facing
+  targetType: ip
+  listenPorts: '[{"HTTP":80}]'
+
+  # Only additional annotations belong here.
+  # Common annotations are already defined in ingress.yaml.
   annotations:
-    eks.amazonaws.com/role-arn: "REPLACE_WITH_BACKEND_DEV_IAM_ROLE_ARN"
+    alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
+
+  backend:
+    path: /api
+    pathType: Prefix
+
+  frontend:
+    path: /
+    pathType: Prefix
