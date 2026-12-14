@@ -55,7 +55,7 @@ jobs:
         uses: hashicorp/setup-terraform@v3 
 
       - name: Terraform Format
-        run: terraform fmt -check -recursive
+        run: terraform fmt -check -recursive terraform
         
       - name: Terraform Init
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} init
@@ -64,5 +64,12 @@ jobs:
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate -no-color
 
       - name: Terraform Plan
-        run: terraform -chdir=terraform/environments/${{ inputs.environment }} plan -no-color
-       
+        run: terraform -chdir=terraform/environments/${{ inputs.environment }} plan -input=false -no-color -out=tfplan
+
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ inputs.environment }}-${{ github.sha }}
+          path: terraform/environments/${{ inputs.environment }}/tfplan
+          retention-days: 1
+          if-no-files-found: error
