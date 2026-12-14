@@ -26,10 +26,8 @@ resource "aws_iam_role" "load_balancer_controller" {
           "aws:RequestTag/kubernetes-namespace" = var.namespace
 
           "aws:RequestTag/kubernetes-service-account" = var.service_account
-        }
 
-        ArnEquals = {
-          "aws:SourceArn" = var.cluster_arn
+          "aws:RequestTag/eks-cluster-arn" = var.cluster_arn
         }
       }
     }]
