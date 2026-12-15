@@ -1,7 +1,7 @@
 backend:
   replicaCount: 1
   image:
-    tag: 55076b030707d1349278b3ad48bebf54e3714880-1
+    tag: 1633b04d2a9e1401f30c109faf9c75e0dce1924d-1
   env:
     AWS_REGION: us-east-1
     AWS_SECRETS_MANAGER_SECRET_ID: spotify/backend/dev
@@ -12,7 +12,7 @@ backend:
 frontend:
   replicaCount: 1
   image:
-    tag: 55076b030707d1349278b3ad48bebf54e3714880-1
+    tag: 1633b04d2a9e1401f30c109faf9c75e0dce1924d-1
   config:
     clerkPublishableKey: VITE_CLERK_PUBLISHABLE_KEY
   externalSecret:
