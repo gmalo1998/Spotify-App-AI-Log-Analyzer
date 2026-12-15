@@ -1,7 +1,7 @@
 import { usePlayerStore } from "@/stores/usePlayerStore";
 import { useEffect, useRef } from "react";
 import { useChatStore } from "@/stores/useChatStore";
-import { useUser } from "@clerk/clerk-react";
+import { useUser } from "@clerk/react";
 
 const AudioPlayer = () => {
   const audioRef = useRef<HTMLAudioElement>(null);
