@@ -1,3 +1,4 @@
+
 clusterName: spotify-eks
 region: us-east-1
 vpcId: vpc-05defc9931464a7c2
@@ -5,7 +6,6 @@ vpcId: vpc-05defc9931464a7c2
 serviceAccount:
   create: true
   name: aws-load-balancer-controller
-  annotations: {}
   automountServiceAccountToken: true
 
 replicaCount: 2
