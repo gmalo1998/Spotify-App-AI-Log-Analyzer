@@ -1,7 +1,7 @@
 backend:
   replicaCount: 1
   image:
-    tag: 6816caeebb15c46a6d350b4b6fb2d8848125ca0e-1
+    tag: b571f3fa5b9a4d7e39fa2112c2bc1379ec873dc1-1
   env:
     AWS_REGION: us-east-1
     AWS_SECRETS_MANAGER_SECRET_ID: spotify/backend/dev
@@ -12,10 +12,9 @@ backend:
 frontend:
   replicaCount: 1
   image:
-    tag: 6816caeebb15c46a6d350b4b6fb2d8848125ca0e-1
+    tag: b571f3fa5b9a4d7e39fa2112c2bc1379ec873dc1-1
   config:
-    clerkPublishableKey: "VITE_CLERK_PUBLISHABLE_KEY"
-
+    clerkPublishableKey: VITE_CLERK_PUBLISHABLE_KEY
   service:
     annotations:
       alb.ingress.kubernetes.io/healthcheck-path: /
