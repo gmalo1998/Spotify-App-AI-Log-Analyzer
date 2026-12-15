@@ -42,6 +42,12 @@ jobs:
 
       - name: Terraform Validate
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate
+      - name: Verify GitHub Actions AWS Identity
+        run: |
+             aws sts get-caller-identity
+             aws eks get-token \
+             --cluster-name spotify-eks \
+             --region us-east-1
 
       - name: Download Terraform Plan
         uses: actions/download-artifact@v4

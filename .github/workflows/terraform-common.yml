@@ -65,7 +65,14 @@ jobs:
 
       - name: Terraform Plan
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} plan -input=false -no-color -out=tfplan
-
+       
+      - name: Verify GitHub Actions AWS Identity
+        run: |
+             aws sts get-caller-identity
+             aws eks get-token \
+             --cluster-name spotify-eks \
+             --region us-east-1
+             
       - name: Upload Terraform Plan
         uses: actions/upload-artifact@v4
         with:
