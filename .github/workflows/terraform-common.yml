@@ -66,6 +66,15 @@ jobs:
       - name: Terraform Init
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} init
 
+      - name: Verify Terraform State
+        run: |
+          echo "Checking DEV Terraform state..."
+          terraform -chdir=terraform/environments/${{ inputs.environment }} state list
+          
+      - name: Verify Terraform Backend
+        run: |
+          terraform -chdir=terraform/environments/${{ inputs.environment }} state list
+
       - name: Terraform Validate
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate -no-color
 
