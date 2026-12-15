@@ -39,10 +39,15 @@ jobs:
 
       - name: Terraform Init
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} init -no-color
+        
+      - name: Verify Terraform State
+        run: |
+          echo "Checking DEV Terraform state..."
+          terraform -chdir=terraform/environments/${{ inputs.environment }} state list
 
       - name: Terraform Validate
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate
-        
+
       - name: Verify GitHub Actions AWS Identity
         run: |
           echo "Checking AWS identity..."
