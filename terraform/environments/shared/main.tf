@@ -45,7 +45,7 @@ module "eks" {
 
   subnet_ids = module.vpc.private_subnet_ids
 
-  cluster_endpoint_public_access_cidrs = ["115.99.217.201/32"]
+  cluster_endpoint_public_access_cidrs = ["0.0.0.0/0"]
 
   node_instance_types = ["t3.medium"]
 
@@ -67,4 +67,31 @@ module "alb" {
   environment     = "shared"
   namespace       = "kube-system"
   service_account = "aws-load-balancer-controller"
+}
+
+
+
+# -----------------------------------------
+# AWS Load Balancer Controller - Helm
+# -----------------------------------------
+
+resource "helm_release" "aws_load_balancer_controller" {
+  name       = "aws-load-balancer-controller"
+  repository = "https://aws.github.io/eks-charts"
+  chart      = "aws-load-balancer-controller"
+  version    = "3.8.0"
+
+  namespace        = "kube-system"
+  create_namespace = false
+
+  values = [
+    file("${path.module}/../../../helm-charts/aws-load-balancer-controller/values.yaml")
+  ]
+
+  wait    = true
+  timeout = 600
+
+  depends_on = [
+    module.alb
+  ]
 }
