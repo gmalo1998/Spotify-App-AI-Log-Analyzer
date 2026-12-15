@@ -69,8 +69,8 @@ jobs:
       - name: Verify Terraform State
         run: |
           echo "Checking DEV Terraform state..."
-          terraform -chdir=terraform/environments/${{ inputs.environment }} state list
-          
+          terraform -chdir=terraform/environments/${{ inputs.environment }} state show aws_s3_bucket.mys3bucket
+
       - name: Verify Terraform Backend
         run: |
           terraform -chdir=terraform/environments/${{ inputs.environment }} state list
