@@ -6,15 +6,6 @@ import { Loader } from "lucide-react";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatStore } from "@/stores/useChatStore";
 
-const updateApiToken = (token: string | null) => {
-  if (token) {
-    axiosInstance.defaults.headers.common["Authorization"] =
-      `Bearer ${token}`;
-  } else {
-    delete axiosInstance.defaults.headers.common["Authorization"];
-  }
-};
-
 const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const { getToken, userId, isLoaded } = useAuth();
 
@@ -28,13 +19,26 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     let cancelled = false;
 
+    // Attach a fresh/current Clerk token to every API request.
+    const interceptorId = axiosInstance.interceptors.request.use(
+      async (config) => {
+        const token = await getToken();
+
+        if (token) {
+          config.headers.Authorization = `Bearer ${token}`;
+        } else {
+          delete config.headers.Authorization;
+        }
+
+        return config;
+      },
+    );
+
     const initAuth = async () => {
       try {
         const token = await getToken();
 
         if (cancelled) return;
-
-        updateApiToken(token);
 
         if (token && userId) {
           await checkAdminStatus();
@@ -44,10 +48,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           }
         }
       } catch (error) {
-        if (!cancelled) {
-          updateApiToken(null);
-          console.error("Error in Auth Provider:", error);
-        }
+        console.error("Error in Auth Provider:", error);
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -59,6 +60,7 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => {
       cancelled = true;
+      axiosInstance.interceptors.request.eject(interceptorId);
       disconnectSocket();
     };
   }, [
