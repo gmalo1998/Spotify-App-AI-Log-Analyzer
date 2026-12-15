@@ -6,32 +6,32 @@
 resource "aws_iam_role" "load_balancer_controller" {
   name = "${var.project_name}-aws-load-balancer-controller-role"
 
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
+ assume_role_policy = jsonencode({
+  Version = "2012-10-17"
 
-    Statement = [{
-      Effect = "Allow"
+  Statement = [{
+    Effect = "Allow"
 
-      Principal = {
-        Service = "pods.eks.amazonaws.com"
+    Principal = {
+      Service = "pods.eks.amazonaws.com"
+    }
+
+    Action = [
+      "sts:AssumeRole",
+      "sts:TagSession"
+    ]
+
+    Condition = {
+      StringEquals = {
+        "aws:RequestTag/kubernetes-namespace" = var.namespace
+
+        "aws:RequestTag/kubernetes-service-account" = var.service_account
+
+        "aws:RequestTag/eks-cluster-arn" = var.cluster_arn
       }
-
-      Action = [
-        "sts:AssumeRole",
-        "sts:TagSession"
-      ]
-
-      Condition = {
-        StringEquals = {
-          "aws:RequestTag/kubernetes-namespace" = var.namespace
-
-          "aws:RequestTag/kubernetes-service-account" = var.service_account
-
-          "aws:RequestTag/eks-cluster-arn" = var.cluster_arn
-        }
-      }
-    }]
-  })
+    }
+  }]
+})
 
   tags = {
     Name        = "${var.project_name}-aws-load-balancer-controller-role"

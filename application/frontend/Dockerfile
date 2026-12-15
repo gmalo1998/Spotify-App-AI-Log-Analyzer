@@ -10,6 +10,11 @@ RUN npm ci
 
 COPY . .
 
+# Receive Clerk publishable key from GitHub Actions
+ARG VITE_CLERK_PUBLISHABLE_KEY
+ENV VITE_CLERK_PUBLISHABLE_KEY=${VITE_CLERK_PUBLISHABLE_KEY}
+
+# Build Vite application with the actual Clerk key
 RUN npm run build
 
 
