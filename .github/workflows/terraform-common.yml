@@ -68,11 +68,16 @@ jobs:
        
       - name: Verify GitHub Actions AWS Identity
         run: |
-             aws sts get-caller-identity
-             aws eks get-token \
-             --cluster-name spotify-eks \
-             --region us-east-1
-             
+          echo "Checking AWS identity..."
+          aws sts get-caller-identity
+
+          echo "Checking EKS token..."
+          aws eks get-token \
+            --cluster-name spotify-eks \
+            --region us-east-1 \
+            --query 'status.expirationTimestamp' \
+            --output text
+
       - name: Upload Terraform Plan
         uses: actions/upload-artifact@v4
         with:
