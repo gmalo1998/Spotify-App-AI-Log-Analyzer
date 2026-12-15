@@ -68,3 +68,30 @@ module "alb" {
   namespace       = "kube-system"
   service_account = "aws-load-balancer-controller"
 }
+
+
+
+# -----------------------------------------
+# AWS Load Balancer Controller - Helm
+# -----------------------------------------
+
+resource "helm_release" "aws_load_balancer_controller" {
+  name       = "aws-load-balancer-controller"
+  repository = "https://aws.github.io/eks-charts"
+  chart      = "aws-load-balancer-controller"
+  version    = "3.8.0"
+
+  namespace        = "kube-system"
+  create_namespace = false
+
+  values = [
+    file("${path.module}/../../../helm-charts/aws-load-balancer-controller/values.yaml")
+  ]
+
+  wait    = true
+  timeout = 600
+
+  depends_on = [
+    module.alb
+  ]
+}
