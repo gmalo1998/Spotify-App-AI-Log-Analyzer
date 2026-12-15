@@ -83,15 +83,12 @@ jobs:
        
       - name: Verify GitHub Actions AWS Identity
         run: |
-          echo "Checking AWS identity..."
+          echo "Checking AWS identity...  and S3 Bucket"
           aws sts get-caller-identity
 
-          echo "Checking EKS token..."
-          aws eks get-token \
-            --cluster-name spotify-eks \
-            --region us-east-1 \
-            --query 'status.expirationTimestamp' \
-            --output text
+          aws s3api head-bucket \
+            --bucket gmalo-dev-tf-ci-test-2026-ganesh-78921 \
+            --region us-east-1
 
       - name: Upload Terraform Plan
         uses: actions/upload-artifact@v4
