@@ -1,62 +1,31 @@
-
-# -----------------------------------------
-# Backend
-# -----------------------------------------
-
 backend:
   replicaCount: 1
-
   image:
-    tag: "REPLACE_WITH_DEV_GIT_SHA"
-
+    tag: "79dd75222da167d742ffbbe938d333dc965b9fec-2"
   env:
     AWS_REGION: us-east-1
     AWS_SECRETS_MANAGER_SECRET_ID: "spotify/backend/dev"
-
   service:
     annotations:
       alb.ingress.kubernetes.io/healthcheck-path: /health/ready
       alb.ingress.kubernetes.io/success-codes: "200"
 
-
-# -----------------------------------------
-# Frontend
-# -----------------------------------------
-
 frontend:
   replicaCount: 1
-
   image:
-    tag: "REPLACE_WITH_DEV_GIT_SHA"
-
+    tag: "79dd75222da167d742ffbbe938d333dc965b9fec-2"
   config:
     clerkPublishableKey: "REPLACE_WITH_DEV_CLERK_PUBLISHABLE_KEY"
-
   service:
     annotations:
       alb.ingress.kubernetes.io/healthcheck-path: /
       alb.ingress.kubernetes.io/success-codes: "200"
-
-
-# -----------------------------------------
-# Backend ServiceAccount - EKS Pod Identity
-# -----------------------------------------
 
 serviceAccount:
   create: true
   automount: false
   name: "spotify-backend-sa"
   annotations: {}
-
-
-# -----------------------------------------
-# AWS ALB Ingress - DEV
-# -----------------------------------------
-
-
-# -----------------------------------------
-# AWS ALB Ingress - DEV
-# -----------------------------------------
 
 ingress:
   enabled: true
@@ -65,16 +34,11 @@ ingress:
   scheme: internet-facing
   targetType: ip
   listenPorts: '[{"HTTP":80}]'
-
-  # Only additional annotations belong here.
-  # Common annotations are already defined in ingress.yaml.
   annotations:
     alb.ingress.kubernetes.io/healthcheck-protocol: HTTP
-
   backend:
     path: /api
     pathType: Prefix
-
   frontend:
     path: /
     pathType: Prefix
