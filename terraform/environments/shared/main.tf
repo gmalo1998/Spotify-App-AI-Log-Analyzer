@@ -53,3 +53,18 @@ module "eks" {
   node_min_size     = 2
   node_max_size     = 3
 }
+
+# -----------------------------------------
+# AWS Load Balancer Controller IAM Module
+# -----------------------------------------
+
+module "alb" {
+  source = "../../modules/alb"
+
+  cluster_name    = module.eks.cluster_name
+  cluster_arn     = module.eks.cluster_arn
+  project_name    = "spotify"
+  environment     = "shared"
+  namespace       = "kube-system"
+  service_account = "aws-load-balancer-controller"
+}

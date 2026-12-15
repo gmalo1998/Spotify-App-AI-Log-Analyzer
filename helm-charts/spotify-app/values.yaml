@@ -1,18 +1,29 @@
 
-# Global chart settings
+# =====================================================
+# GLOBAL CHART SETTINGS
+# =====================================================
+
 nameOverride: ""
 fullnameOverride: ""
 
 imagePullSecrets: []
 
-# Backend ServiceAccount configuration
+
+# =====================================================
+# BACKEND SERVICE ACCOUNT CONFIGURATION
+# =====================================================
+
 serviceAccount:
   create: true
   automount: false
   annotations: {}
   name: "spotify-backend-sa"
 
-# Backend configuration
+
+# =====================================================
+# BACKEND CONFIGURATION
+# =====================================================
+
 backend:
   replicaCount: 1
 
@@ -26,6 +37,7 @@ backend:
   service:
     type: ClusterIP
     port: 8080
+    annotations: {}
 
   env:
     AWS_REGION: us-east-1
@@ -81,7 +93,11 @@ backend:
     mountPath: /app/tmp
     sizeLimit: 512Mi
 
-# Frontend configuration
+
+# =====================================================
+# FRONTEND CONFIGURATION
+# =====================================================
+
 frontend:
   replicaCount: 1
 
@@ -95,6 +111,7 @@ frontend:
   service:
     type: ClusterIP
     port: 80
+    annotations: {}
 
   config:
     clerkPublishableKey: ""
@@ -123,7 +140,41 @@ frontend:
       cpu: 300m
       memory: 256Mi
 
-# Common scheduling configuration
+
+# =====================================================
+# COMMON SCHEDULING CONFIGURATION
+# =====================================================
+
 nodeSelector: {}
+
 tolerations: []
+
 affinity: {}
+
+
+# =====================================================
+# AWS APPLICATION LOAD BALANCER INGRESS
+# =====================================================
+
+ingress:
+  enabled: false
+
+  className: alb
+
+  groupName: ""
+
+  scheme: internet-facing
+
+  targetType: ip
+
+  listenPorts: '[{"HTTP":80}]'
+
+  annotations: {}
+
+  backend:
+    path: /api
+    pathType: Prefix
+
+  frontend:
+    path: /
+    pathType: Prefix
