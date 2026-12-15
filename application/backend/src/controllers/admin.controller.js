@@ -3,7 +3,7 @@ import { Song } from "../models/song.model.js";
 import { Album } from "../models/album.model.js";
 import cloudinary from "../lib/cloudinary.js";
 import { parseFile, parseBuffer } from "music-metadata";
-import { createReadStream } from "node:fs";
+import { readFile } from "node:fs/promises";
 
 const uploadToCloudinary = async (file, options = {}) => {
   try {
@@ -36,26 +36,25 @@ const uploadToCloudinary = async (file, options = {}) => {
     let result;
 
     if (filePath && options.resource_type === "image") {
-      result = await new Promise((resolve, reject) => {
-        const uploadStream = cloudinary.uploader.upload_stream(
-          uploadOptions,
-          (error, uploadedResult) => {
-            if (error) reject(error);
-            else resolve(uploadedResult);
-          },
-        );
+  const imageBuffer = await readFile(filePath);
 
-        const fileStream = createReadStream(filePath);
+  result = await new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      uploadOptions,
+      (error, uploadedResult) => {
+        if (error) reject(error);
+        else resolve(uploadedResult);
+      },
+    );
 
-        fileStream.on("error", reject);
-        fileStream.pipe(uploadStream);
-      });
-    } else {
-      result = await cloudinary.uploader.upload(
-        uploadSource,
-        uploadOptions,
-      );
-    }
+    uploadStream.end(imageBuffer);
+  });
+} else {
+  result = await cloudinary.uploader.upload(
+    uploadSource,
+    uploadOptions,
+  );
+}
 
     console.log("Main file uploaded successfully");
 
