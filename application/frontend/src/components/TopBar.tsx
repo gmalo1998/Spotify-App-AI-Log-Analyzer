@@ -1,4 +1,4 @@
-import { SignedIn, SignedOut, UserButton } from "@clerk/clerk-react";
+import { Show, UserButton } from "@clerk/react";
 import { LayoutDashboardIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import SignInOAuthButton from "./SignInOAuthButton.tsx";
@@ -30,12 +30,12 @@ const TopBar = () => {
               <span>Admin Dashboard</span>
             </Link>
           )}
-          <SignedIn>
+          <Show when="signed-in">
             <UserButton />
-          </SignedIn>
-          <SignedOut>
+          </Show>
+          <Show when="signed-out">
             <SignInOAuthButton />
-          </SignedOut>
+          </Show>
         </div>
       </div>
     </div>
