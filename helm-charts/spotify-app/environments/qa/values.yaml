@@ -17,7 +17,7 @@ frontend:
     enabled: true
     region: us-east-1
     secretName: spotify/frontend/qa
-    remoteProperty: CLERK_PUBLISHABLE_KEY
+    remoteProperty: VITE_CLERK_PUBLISHABLE_KEY
   service:
     annotations:
       alb.ingress.kubernetes.io/healthcheck-path: /
