@@ -39,9 +39,26 @@ jobs:
 
       - name: Terraform Init
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} init -no-color
+        
+      - name: Verify Terraform State
+        run: |
+          echo "Checking DEV Terraform state..."
+          terraform -chdir=terraform/environments/${{ inputs.environment }} state list
 
       - name: Terraform Validate
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate
+
+      # - name: Verify GitHub Actions AWS Identity
+      #   run: |
+      #     echo "Checking AWS identity..."
+      #     aws sts get-caller-identity
+
+      #     echo "Checking EKS token..."
+      #     aws eks get-token \
+      #       --cluster-name spotify-eks \
+      #       --region us-east-1 \
+      #       --query 'status.expirationTimestamp' \
+      #       --output text
 
       - name: Download Terraform Plan
         uses: actions/download-artifact@v4

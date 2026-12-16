@@ -27,7 +27,10 @@ spec:
 
           env:
             - name: CLERK_PUBLISHABLE_KEY
-              value: {{ required "frontend.config.clerkPublishableKey is required" .Values.frontend.config.clerkPublishableKey | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-clerk-config
+                  key: CLERK_PUBLISHABLE_KEY
 
           livenessProbe:
             {{- toYaml .Values.frontend.livenessProbe | nindent 12 }}

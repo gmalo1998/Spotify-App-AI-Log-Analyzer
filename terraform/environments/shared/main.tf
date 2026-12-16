@@ -95,3 +95,12 @@ resource "helm_release" "aws_load_balancer_controller" {
     module.alb
   ]
 }
+
+
+#----------------------------------
+# Monitoring tool 
+#----------------------------------
+
+module "monitoring" {
+  source = "../../modules/monitoring"
+}

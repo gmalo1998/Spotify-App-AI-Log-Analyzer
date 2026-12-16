@@ -11,6 +11,7 @@ import fs from "fs";
 import mongoose from "mongoose";
 
 import { loadSecrets } from "./lib/secrets.js";
+import { configureCloudinary } from "./lib/cloudinary.js";
 import { connectDB } from "./lib/db.js";
 import { initializeSocket } from "./lib/socket.js";
 
@@ -120,6 +121,8 @@ if (process.env.NODE_ENV === "production") {
 
 // Global error handler
 app.use((err, req, res, next) => {
+  console.error("Request error:", err);
+
   res.status(500).json({
     message:
       process.env.NODE_ENV === "production"
@@ -133,6 +136,9 @@ const startServer = async () => {
   try {
     // Load runtime secrets from AWS Secrets Manager
     await loadSecrets();
+
+    // Configure Cloudinary after loading runtime secrets
+    configureCloudinary();
 
     // Establish MongoDB connection before accepting traffic
     await connectDB();
