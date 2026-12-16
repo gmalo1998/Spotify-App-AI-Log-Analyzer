@@ -9,7 +9,6 @@ on:
   pull_request:
     branches:
       - development
-      - qa
     paths:
       - 'application/backend/**'
       - 'application/frontend/**'
@@ -19,7 +18,6 @@ on:
   push:
     branches:
       - development
-      - qa
     paths:
       - 'application/backend/**'
       - 'application/frontend/**'
