@@ -2,25 +2,37 @@
 name: CD - Development
 
 on:
-  workflow_run:
-    workflows: ["CI Pipeline"]
-    types:
-      - completed
-    branches:
-      - develop
+  # Automatic call from CI pipeline
+  workflow_call:
+    inputs:
+      image_tag:
+        required: true
+        type: string
+
+    secrets:
+      GITOPS_TOKEN:
+        required: true
+
+  # Manual trigger for emergency or redeployment
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Existing ECR image tag"
+        required: true
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   deploy-dev:
-    if: github.event.workflow_run.conclusion == 'success'
+    name: Deploy to DEV
 
     uses: ./.github/workflows/reusable-gitops-promote.yml
 
     with:
       environment: dev
-      image_tag: ${{ github.event.workflow_run.head_sha }}
-      git_ref: develop
+      image_tag: ${{ inputs.image_tag }}
+      git_ref: development
 
     secrets: inherit

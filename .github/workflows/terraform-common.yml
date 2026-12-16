@@ -19,32 +19,38 @@ jobs:
   terraform:
     name: Terraform ${{ inputs.environment }}
     runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v6
 
-      # - name: Check GitHub OIDC Context
-      #   run: |
-      #     echo "Repository: $GITHUB_REPOSITORY"
-      #     echo "Event: $GITHUB_EVENT_NAME"
-      #     echo "Ref: $GITHUB_REF"
-      # - name: Debug OIDC Subject
-      #   uses: actions/github-script@v7
-      #   with:
-      #     script: |
-      #        const token = await core.getIDToken('sts.amazonaws.com');
-      #        const payload = JSON.parse(
-      #        Buffer.from(token.split('.')[1], 'base64').toString()
-      #        );
+      - name: Check GitHub OIDC Context
+        run: |
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Event: $GITHUB_EVENT_NAME"
+          echo "Ref: $GITHUB_REF"
+      - name: Debug OIDC Subject
+        uses: actions/github-script@v7
+        with:
+          script: |
+             const token = await core.getIDToken('sts.amazonaws.com');
+             const payload = JSON.parse(
+             Buffer.from(token.split('.')[1], 'base64').toString()
+             );
 
-      #        console.log("OIDC Issuer:", payload.iss);
-      #        console.log("OIDC Audience:", payload.aud);
-      #        console.log("OIDC Subject:", payload.sub);
+             console.log("OIDC Issuer:", payload.iss);
+             console.log("OIDC Audience:", payload.aud);
+             console.log("OIDC Subject:", payload.sub);
+      - name: Check AWS Role ARN
+        run: |
+          echo "Role ARN: ${{ secrets.AWS_ROLE_ARN }}"
              
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}     #aws iam role urn 
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}     #aws iam role urn ####
           aws-region: us-east-1
           role-session-name: GitHubActions-Terraform-session
 
@@ -55,14 +61,34 @@ jobs:
         uses: hashicorp/setup-terraform@v3 
 
       - name: Terraform Format
-        run: terraform fmt -check -recursive
+        run: terraform fmt -check -recursive terraform
         
       - name: Terraform Init
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} init
+
+      - name: Verify Terraform Backend
+        run: |
+          terraform -chdir=terraform/environments/${{ inputs.environment }} state list
 
       - name: Terraform Validate
         run: terraform -chdir=terraform/environments/${{ inputs.environment }} validate -no-color
 
       - name: Terraform Plan
-        run: terraform -chdir=terraform/environments/${{ inputs.environment }} plan -no-color
+        run: terraform -chdir=terraform/environments/${{ inputs.environment }} plan -input=false -no-color -out=tfplan
        
+      # - name: Verify GitHub Actions AWS Identity
+      #   run: |
+      #     echo "Checking AWS identity...  and S3 Bucket"
+      #     aws sts get-caller-identity
+
+      #     aws s3api head-bucket \
+      #       --bucket gmalo-dev-tf-ci-test-2026-ganesh-78921 \
+      #       --region us-east-1
+
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ inputs.environment }}-${{ github.sha }}
+          path: terraform/environments/${{ inputs.environment }}/tfplan
+          retention-days: 1
+          if-no-files-found: error

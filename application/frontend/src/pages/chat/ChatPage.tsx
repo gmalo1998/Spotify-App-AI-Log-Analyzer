@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useChatStore } from "@/stores/useChatStore";
-import { useUser } from "@clerk/clerk-react";
+import { useUser } from "@clerk/react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import UsersList from "./components/UsersList";

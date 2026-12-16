@@ -1,7 +1,9 @@
+
 import { Song } from "../models/song.model.js";
 import { Album } from "../models/album.model.js";
 import cloudinary from "../lib/cloudinary.js";
 import { parseFile, parseBuffer } from "music-metadata";
+import { readFile } from "node:fs/promises";
 
 const uploadToCloudinary = async (file, options = {}) => {
   try {
@@ -19,21 +21,48 @@ const uploadToCloudinary = async (file, options = {}) => {
       throw new Error("Invalid file format");
     }
 
-    // Upload the main file FIRST
-    console.log("Uploading main file...");
-    const result = await cloudinary.uploader.upload(uploadSource, {
+    const uploadOptions = {
       resource_type: options.resource_type || "auto",
       folder: options.folder || "uploads",
       public_id: options.public_id,
       timeout: 120000,
       chunk_size: 6000000,
       ...options.uploadOptions,
-    });
-    console.log(" Main file uploaded successfully");
+    };
 
-    // NOW parse metadata after upload succeeds
+    // Upload main file
+    console.log("Uploading main file...");
+
+    let result;
+
+    if (filePath && options.resource_type === "image") {
+  const imageBuffer = await readFile(filePath);
+
+  result = await new Promise((resolve, reject) => {
+    const uploadStream = cloudinary.uploader.upload_stream(
+      uploadOptions,
+      (error, uploadedResult) => {
+        if (error) reject(error);
+        else resolve(uploadedResult);
+      },
+    );
+
+    uploadStream.end(imageBuffer);
+  });
+} else {
+  result = await cloudinary.uploader.upload(
+    uploadSource,
+    uploadOptions,
+  );
+}
+
+    console.log("Main file uploaded successfully");
+
+    // Parse metadata
     console.log("Parsing metadata...");
+
     let metadata;
+
     if (filePath) {
       metadata = await parseFile(filePath);
     } else {
@@ -41,13 +70,19 @@ const uploadToCloudinary = async (file, options = {}) => {
         mimeType: file.mimetype || options.mimeType,
       });
     }
-    console.log(" Metadata parsed");
 
-    // Upload cover art if available
+    console.log("Metadata parsed");
+
+    // Upload embedded cover art
     let coverUrl = null;
-    if (metadata.common.picture && metadata.common.picture.length > 0) {
-      console.log(`Found ${metadata.common.picture.length} embedded image(s)`);
+
+    if (metadata.common.picture?.length > 0) {
+      console.log(
+        `Found ${metadata.common.picture.length} embedded image(s)`,
+      );
+
       const picture = metadata.common.picture[0];
+
       console.log("Cover art details:", {
         format: picture.format,
         size: picture.data?.length,
@@ -56,8 +91,7 @@ const uploadToCloudinary = async (file, options = {}) => {
       });
 
       try {
-        // Validate picture data
-        if (!picture.data || picture.data.length === 0) {
+        if (!picture.data?.length) {
           throw new Error("Picture data is empty");
         }
 
@@ -65,28 +99,32 @@ const uploadToCloudinary = async (file, options = {}) => {
           throw new Error("Picture format is missing");
         }
 
-        console.log("Uploading cover art...");
+        console.log("Uploading embedded cover art...");
+
         const coverResult = await new Promise((resolve, reject) => {
           const uploadStream = cloudinary.uploader.upload_stream(
-            { ...options },
-            (error, result) => {
+            {
+              resource_type: "image",
+              folder: "album_covers",
+              timeout: 120000,
+            },
+            (error, uploadedResult) => {
               if (error) reject(error);
-              else resolve(result);
+              else resolve(uploadedResult);
             },
           );
 
-          uploadStream.end(picture.data); // Send buffer directly
+          uploadStream.end(picture.data);
         });
+
         coverUrl = coverResult.secure_url;
-        console.log("Cover art uploaded successfully");
+
+        console.log("Embedded cover art uploaded successfully");
       } catch (coverError) {
-        console.error(" Failed to upload cover art:", {
+        console.error("Failed to upload embedded cover art:", {
           message: coverError.message,
           name: coverError.name,
           code: coverError.code,
-          http_code: coverError.error?.http_code,
-          error_message: coverError.error?.message,
-          stack: coverError.stack?.split("\n")[0], // First line of stack trace
         });
       }
     } else {
@@ -96,7 +134,7 @@ const uploadToCloudinary = async (file, options = {}) => {
     return {
       fileUrl: result.secure_url,
       publicId: result.public_id,
-      coverUrl: coverUrl,
+      coverUrl,
       metadata: {
         title: metadata.common?.title,
         artist: metadata.common?.artist,
@@ -107,23 +145,23 @@ const uploadToCloudinary = async (file, options = {}) => {
       },
     };
   } catch (error) {
-    const errorInfo = {
+    console.error("Cloudinary upload error:", {
       message: error.message,
       name: error.name,
       code: error.code,
       http_code: error.error?.http_code,
       error_message: error.error?.message,
-    };
+    });
 
-    console.error("Cloudinary upload error:", errorInfo);
-
-    if (error.error && error.error.http_code === 499) {
+    if (error.error?.http_code === 499) {
       throw new Error(
         "Upload timeout - file may be too large or connection is slow",
       );
     }
 
-    throw new Error("Error when uploading to cloudinary: " + error.message);
+    throw new Error(
+      "Error when uploading to cloudinary: " + error.message,
+    );
   }
 };
 
@@ -132,8 +170,10 @@ const DEFAULT_COVER_URL =
 
 export const createSong = async (req, res, next) => {
   try {
-    if (!req.files || !req.files.audioFile) {
-      return res.status(400).json({ message: "Please upload an audio file" });
+    if (!req.files?.audioFile) {
+      return res.status(400).json({
+        message: "Please upload an audio file",
+      });
     }
 
     const audioFile = req.files.audioFile;
@@ -144,6 +184,7 @@ export const createSong = async (req, res, next) => {
       (audioFile.size / 1024 / 1024).toFixed(2),
       "MB",
     );
+
     if (imageFile) {
       console.log(
         "Image file size:",
@@ -152,13 +193,13 @@ export const createSong = async (req, res, next) => {
       );
     }
 
-    // Upload audio file and extract metadata
+    // Upload audio and extract metadata
     const audioResult = await uploadToCloudinary(audioFile, {
       folder: "songs",
       resource_type: "auto",
     });
 
-    // Prepare metadata with fallbacks
+    // Prepare song metadata
     const title =
       req.body.title ||
       audioResult.metadata?.title ||
@@ -171,9 +212,15 @@ export const createSong = async (req, res, next) => {
       audioResult.metadata?.artist ||
       "Unknown Artist";
 
-    const album = req.body.album || audioResult.metadata?.album || null;
+    const album =
+      req.body.album ||
+      audioResult.metadata?.album ||
+      null;
 
-    const year = req.body.year || audioResult.metadata?.year || null;
+    const year =
+      req.body.year ||
+      audioResult.metadata?.year ||
+      null;
 
     const genre =
       req.body.genre ||
@@ -183,50 +230,43 @@ export const createSong = async (req, res, next) => {
 
     const duration = audioResult.metadata?.duration || 0;
 
-    // Handle image upload with fallback chain
+    // Handle album cover
     let imgUrl;
+
     if (imageFile) {
-      // Priority 1: User provided an image
       const imageResult = await uploadToCloudinary(imageFile, {
         folder: "album_covers",
         resource_type: "image",
       });
-      imgUrl = imageResult.fileUrl || imageResult;
+
+      imgUrl = imageResult.fileUrl;
     } else if (audioResult.coverUrl) {
-      // Priority 2: Use extracted cover art from audio file
       imgUrl = audioResult.coverUrl;
     } else {
-      // Priority 3: Use default placeholder
       imgUrl = DEFAULT_COVER_URL;
     }
 
     // Create song document
     const song = new Song({
-      title,
-      artist,
-      album,
-      year,
-      genre,
-      audioUrl: audioResult.fileUrl || audioResult,
-      imgUrl,
-      duration,
-      albumId: req.body.albumId || null,
-    });
+  title,
+  artist,
+  audioUrl: audioResult.fileUrl,
+  imgUrl,
+  duration,
+  albumId: req.body.albumId || null,
+});
 
     await song.save();
 
-    // Add song to album if albumId is provided
+    // Add song to album
     if (req.body.albumId) {
-      await Album.findByIdAndUpdate(req.body.albumId, {
-        $push: { songs: song._id },
-      });
+      await Album.findByIdAndUpdate(
+        req.body.albumId,
+        { $push: { songs: song._id } },
+      );
     }
 
-    res.status(201).json({
-      success: true,
-      song,
-      message: "Song created successfully",
-    });
+    res.status(201).json(song);
   } catch (error) {
     console.error("Error in createSong:", error);
     next(error);
@@ -236,15 +276,27 @@ export const createSong = async (req, res, next) => {
 export const deleteSong = async (req, res, next) => {
   try {
     const { id } = req.params;
+
     const song = await Song.findById(id);
-    if (song.albumId) {
-      await Album.findByIdAndUpdate(song.albumId, {
-        $pull: { songs: song._id },
+
+    if (!song) {
+      return res.status(404).json({
+        message: "Song not found",
       });
     }
 
-    await Song.findByIdAndDelete(id);
-    res.status(200).json({ message: "Song deleted successfully" });
+    if (song.albumId) {
+      await Album.findByIdAndUpdate(
+        song.albumId,
+        { $pull: { songs: song._id } },
+      );
+    }
+
+    await song.deleteOne();
+
+    res.status(200).json({
+      message: "Song deleted successfully",
+    });
   } catch (error) {
     next(error);
   }
@@ -253,20 +305,37 @@ export const deleteSong = async (req, res, next) => {
 export const createAlbum = async (req, res, next) => {
   try {
     const { title, artist, releaseDate } = req.body;
-    const imageFile = req.files;
+    const imageFile = req.files?.imageFile;
 
-    const imageUrl = await uploadToCloudinary(imageFile);
+    if (!imageFile) {
+      return res.status(400).json({
+        message: "Please upload an album image",
+      });
+    }
+
+    if (!title || !artist || !releaseDate) {
+      return res.status(400).json({
+        message: "Title, artist and release date are required",
+      });
+    }
+
+    const imageResult = await uploadToCloudinary(imageFile, {
+      folder: "album_covers",
+      resource_type: "image",
+    });
+
     const album = new Album({
       title,
       artist,
-      imageUrl,
-      releaseDate,
+      releaseDate: Number(releaseDate),
+      imageUrl: imageResult.fileUrl,
     });
 
     await album.save();
 
     res.status(201).json(album);
   } catch (error) {
+    console.error("Error in createAlbum:", error);
     next(error);
   }
 };
@@ -274,15 +343,32 @@ export const createAlbum = async (req, res, next) => {
 export const deleteAlbum = async (req, res, next) => {
   try {
     const { id } = req.params;
-    await Song.deleteMany({ albumId: id });
-    await Album.findByIdAndDelete(id);
-    res.status(200).json({ message: "Album deleted successfully" });
+
+    const album = await Album.findById(id);
+
+    if (!album) {
+      return res.status(404).json({
+        message: "Album not found",
+      });
+    }
+
+    await Song.updateMany(
+      { albumId: album._id },
+      { $set: { albumId: null } },
+    );
+
+    await album.deleteOne();
+
+    res.status(200).json({
+      message: "Album deleted successfully",
+    });
   } catch (error) {
-    console.log("error in deleteAlbum");
     next(error);
   }
 };
-
-export const checkAdmin = async (req, res, next) => {
-  res.status(200).json({ admin: true });
+export const checkAdmin = async (req, res) => {
+  return res.status(200).json({
+    admin: true,
+    message: "Admin access verified successfully",
+  });
 };

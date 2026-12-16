@@ -6,3 +6,7 @@ dist-ssr/
 .DS_Store
 coverage/
 .vscode/
+.env.*
+!.env.sample
+.git
+npm-debug.log

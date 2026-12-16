@@ -1,0 +1,4 @@
+
+window.__APP_CONFIG__ = {
+  CLERK_PUBLISHABLE_KEY: "${CLERK_PUBLISHABLE_KEY}"
+};
