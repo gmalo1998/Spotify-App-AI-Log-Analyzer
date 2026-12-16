@@ -1,7 +1,7 @@
 backend:
   replicaCount: 1
   image:
-    tag: ae00576ea6ff8df631caf6ea4969063cd87a60-1
+    tag: ae07a0576ea6ff8df631caf6ea4969063cd87a60-1
   env:
     AWS_REGION: us-east-1
     AWS_SECRETS_MANAGER_SECRET_ID: spotify/backend/qa
@@ -12,7 +12,7 @@ backend:
 frontend:
   replicaCount: 1
   image:
-    tag: ae00576ea6ff8df631caf6ea4969063cd87a60-1
+    tag: ae07a0576ea6ff8df631caf6ea4969063cd87a60-1
   externalSecret:
     enabled: true
     region: us-east-1
