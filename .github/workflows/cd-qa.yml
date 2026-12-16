@@ -3,24 +3,59 @@ name: CD - QA
 
 on:
   workflow_dispatch:
-    inputs:
-      image_tag:
-        description: "Existing ECR image tag"
-        required: true
-        type: string
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
-  deploy-qa:
-    name: Deploy to QA
+  get-dev-images:
+    name: Get DEV image tags
+    runs-on: ubuntu-latest
+
+    outputs:
+      backend_tag: ${{ steps.images.outputs.backend_tag }}
+      frontend_tag: ${{ steps.images.outputs.frontend_tag }}
+
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+        with:
+          ref: development
+
+      - name: Install yq
+        run: |
+          sudo wget -qO /usr/local/bin/yq \
+            https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+
+      - name: Read DEV image tags
+        id: images
+        run: |
+          FILE="helm-charts/spotify-app/environments/dev/values.yaml"
+
+          BACKEND=$(yq -r '.backend.image.tag' "$FILE")
+          FRONTEND=$(yq -r '.frontend.image.tag' "$FILE")
+
+          if [[ -z "$BACKEND" || "$BACKEND" == "null" ||
+                -z "$FRONTEND" || "$FRONTEND" == "null" ]]; then
+            echo "DEV image tag missing"
+            exit 1
+          fi
+
+          echo "backend_tag=$BACKEND" >> "$GITHUB_OUTPUT"
+          echo "frontend_tag=$FRONTEND" >> "$GITHUB_OUTPUT"
+
+  promote-qa:
+    name: Promote images to QA
+    needs: get-dev-images
 
     uses: ./.github/workflows/reusable-gitops-promote.yml
 
     with:
       environment: qa
-      image_tag: ${{ inputs.image_tag }}
+      backend_image_tag: ${{ needs.get-dev-images.outputs.backend_tag }}
+      frontend_image_tag: ${{ needs.get-dev-images.outputs.frontend_tag }}
       git_ref: qa
 
     secrets: inherit
