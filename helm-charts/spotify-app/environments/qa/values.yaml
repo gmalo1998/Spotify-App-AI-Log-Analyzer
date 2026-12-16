@@ -16,7 +16,7 @@ frontend:
   externalSecret:
     enabled: true
     region: us-east-1
-    secretName: spotify/backend/qa
+    secretName: spotify/frontend/qa
     remoteProperty: CLERK_PUBLISHABLE_KEY
   service:
     annotations:
