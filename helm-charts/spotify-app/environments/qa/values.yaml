@@ -1,42 +1,32 @@
-
 backend:
   replicaCount: 1
-
   image:
-    tag: "REPLACE_WITH_QA_GIT_SHA"
-
+    tag: 5b036a9c60e7af66eb6d33aea8382c837b88b370-1
   env:
     AWS_REGION: us-east-1
-    AWS_SECRETS_MANAGER_SECRET_ID: "spotify/backend/qa"
-
+    AWS_SECRETS_MANAGER_SECRET_ID: spotify/backend/qa
   service:
     annotations:
       alb.ingress.kubernetes.io/healthcheck-path: /health/ready
-      alb.ingress.kubernetes.io/success-codes: "200"
-
+      alb.ingress.kubernetes.io/success-codes: '200'
 frontend:
   replicaCount: 1
-
   image:
-    tag: "REPLACE_WITH_QA_GIT_SHA"
-
+    tag: 5b036a9c60e7af66eb6d33aea8382c837b88b370-1
   externalSecret:
     enabled: true
     region: us-east-1
-    secretName: "spotify/backend/qa"
-    remoteProperty: "CLERK_PUBLISHABLE_KEY"
-
+    secretName: spotify/backend/qa
+    remoteProperty: CLERK_PUBLISHABLE_KEY
   service:
     annotations:
       alb.ingress.kubernetes.io/healthcheck-path: /
-      alb.ingress.kubernetes.io/success-codes: "200"
-
+      alb.ingress.kubernetes.io/success-codes: '200'
 serviceAccount:
   create: true
   automount: false
   name: spotify-backend-sa
   annotations: {}
-
 ingress:
   enabled: true
   className: alb
