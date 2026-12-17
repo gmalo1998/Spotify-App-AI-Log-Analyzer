@@ -7,32 +7,26 @@ on:
       environment:
         required: true
         type: string
-
       backend_image_tag:
         required: true
         type: string
-
       frontend_image_tag:
         required: true
         type: string
-
       git_ref:
         required: true
         type: string
-
     secrets:
       GITOPS_TOKEN:
         required: true
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   update-helm-values:
     name: Update ${{ inputs.environment }} Helm values
     runs-on: ubuntu-latest
-
     environment: ${{ inputs.environment }}
 
     steps:
@@ -43,8 +37,10 @@ jobs:
           FRONTEND_TAG: ${{ inputs.frontend_image_tag }}
           GIT_REF: ${{ inputs.git_ref }}
         run: |
+          set -euo pipefail
+
           case "$ENVIRONMENT:$GIT_REF" in
-            qa:qa|prod:main|dev:development) ;;
+            dev:development|qa:qa|prod:main) ;;
             *)
               echo "Invalid environment or target branch"
               exit 1
@@ -77,6 +73,8 @@ jobs:
           BACKEND_TAG: ${{ inputs.backend_image_tag }}
           FRONTEND_TAG: ${{ inputs.frontend_image_tag }}
         run: |
+          set -euo pipefail
+
           FILE="helm-charts/spotify-app/environments/${ENVIRONMENT}/values.yaml"
 
           if [[ ! -f "$FILE" ]]; then
@@ -92,7 +90,31 @@ jobs:
           echo "Updated $FILE"
           yq '.backend.image.tag, .frontend.image.tag' "$FILE"
 
-      - name: Create promotion Pull Request
+      - name: Commit and push DEV values
+        if: inputs.environment == 'dev'
+        env:
+          GIT_REF: ${{ inputs.git_ref }}
+          BACKEND_TAG: ${{ inputs.backend_image_tag }}
+          FRONTEND_TAG: ${{ inputs.frontend_image_tag }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add "helm-charts/spotify-app/environments/dev/values.yaml"
+
+          if git diff --cached --quiet; then
+            echo "DEV Helm values already contain these image tags."
+            exit 0
+          fi
+
+          git commit -m "deploy: update DEV image tags"
+
+          git push origin "HEAD:${GIT_REF}"
+
+      - name: Create QA or PROD promotion Pull Request
+        if: inputs.environment == 'qa' || inputs.environment == 'prod'
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.GITOPS_TOKEN }}
@@ -107,12 +129,8 @@ jobs:
             ## GitOps Image Promotion
 
             Environment: `${{ inputs.environment }}`
-
-            Backend image tag:
-            `${{ inputs.backend_image_tag }}`
-
-            Frontend image tag:
-            `${{ inputs.frontend_image_tag }}`
+            Backend image tag: `${{ inputs.backend_image_tag }}`
+            Frontend image tag: `${{ inputs.frontend_image_tag }}`
 
             This PR promotes existing ECR images.
             No new Docker images are built.
