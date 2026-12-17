@@ -22,9 +22,9 @@ const HomePage = () => {
     <main className="space-y-4 rounded-lg overflow-hidden h-full bg-linear-to-b from-zinc-800 to-zinc-900">
       <ScrollArea className="h-[calc(100vh-180px)]">
         <div className="p-4 sm:p-6">
-          <h2 className="text-2xl sm:text-3xl font-bold mb-6 ">
-            Welcome to Soptify :)
-          </h2>
+          <h1 className="text-2xl sm:text-3xl font-bold mb-6 ">
+            Good Afternoon
+          </h1>
           <FeaturedSection />
         </div>
         <div className="space-y-8 p-4">
