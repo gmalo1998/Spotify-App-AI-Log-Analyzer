@@ -9,22 +9,20 @@ on:
   pull_request:
     branches:
       - development
-      - qa
     paths:
       - 'application/backend/**'
       - 'application/frontend/**'
       - 'sonar-project.properties'
-      - '.github/workflows/ci.yml'
+      - '.github/workflows/**'
 
   push:
     branches:
       - development
-      - qa
     paths:
       - 'application/backend/**'
       - 'application/frontend/**'
       - 'sonar-project.properties'
-      - '.github/workflows/ci.yml'
+      - '.github/workflows/**'
 
 # --------------------------------------------------
 # Global Permissions

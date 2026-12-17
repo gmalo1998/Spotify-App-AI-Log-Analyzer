@@ -7,15 +7,15 @@ on:
       environment:
         required: true
         type: string
-
-      image_tag:
+      backend_image_tag:
         required: true
         type: string
-
+      frontend_image_tag:
+        required: true
+        type: string
       git_ref:
         required: true
         type: string
-
     secrets:
       GITOPS_TOKEN:
         required: true
@@ -25,107 +25,112 @@ permissions:
 
 jobs:
   update-helm-values:
-    name: Update ${{ inputs.environment }} image versions
+    name: Update ${{ inputs.environment }} Helm values
     runs-on: ubuntu-latest
-
     environment: ${{ inputs.environment }}
 
     steps:
       - name: Validate inputs
         env:
           ENVIRONMENT: ${{ inputs.environment }}
-          IMAGE_TAG: ${{ inputs.image_tag }}
+          BACKEND_TAG: ${{ inputs.backend_image_tag }}
+          FRONTEND_TAG: ${{ inputs.frontend_image_tag }}
           GIT_REF: ${{ inputs.git_ref }}
         run: |
-          case "$ENVIRONMENT" in
-            dev|qa|prod) ;;
+          set -euo pipefail
+
+          case "$ENVIRONMENT:$GIT_REF" in
+            dev:development|qa:qa|prod:main) ;;
             *)
-              echo "Invalid environment: $ENVIRONMENT"
+              echo "Invalid environment or target branch"
               exit 1
               ;;
           esac
 
-          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9_.-]+$ ]]; then
-            echo "Invalid image tag"
-            exit 1
-          fi
+          for TAG in "$BACKEND_TAG" "$FRONTEND_TAG"; do
+            if [[ ! "$TAG" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+              echo "Invalid image tag: $TAG"
+              exit 1
+            fi
+          done
 
-          if [[ -z "$GIT_REF" ]]; then
-            echo "Git ref cannot be empty"
-            exit 1
-          fi
-
-      - name: Checkout GitOps configuration
+      - name: Checkout target branch
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.git_ref }}
           token: ${{ secrets.GITOPS_TOKEN }}
+          fetch-depth: 0
 
-      - name: Install PyYAML
-        run: pip install pyyaml
-
-      - name: Validate and update Helm values
-        env:
-          ENVIRONMENT: ${{ inputs.environment }}
-          IMAGE_TAG: ${{ inputs.image_tag }}
+      - name: Install yq
         run: |
-          python - <<'PY'
-          import os
-          import yaml
+          sudo wget -qO /usr/local/bin/yq \
+            https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
 
-          env = os.environ["ENVIRONMENT"]
-          tag = os.environ["IMAGE_TAG"]
-
-          path = f"helm-charts/spotify-app/environments/{env}/values.yaml"
-
-          if not os.path.isfile(path):
-              raise SystemExit(f"Helm values file not found: {path}")
-
-          with open(path, "r") as f:
-              values = yaml.safe_load(f)
-
-          if not isinstance(values, dict):
-              raise SystemExit("Invalid Helm values YAML structure")
-
-          services = ["backend", "frontend"]
-
-          for service in services:
-              if service not in values:
-                  raise SystemExit(f"Missing service: {service}")
-
-              if not isinstance(values[service], dict):
-                  raise SystemExit(f"Invalid structure for {service}")
-
-              if not isinstance(values[service].get("image"), dict):
-                  raise SystemExit(f"Missing image configuration for {service}")
-
-              if "tag" not in values[service]["image"]:
-                  raise SystemExit(f"Missing image.tag for {service}")
-
-          for service in services:
-              values[service]["image"]["tag"] = tag
-
-          with open(path, "w") as f:
-              yaml.safe_dump(values, f, sort_keys=False)
-
-          print(f"Updated {env} backend and frontend to image tag {tag}")
-          PY
-
-      - name: Commit and push GitOps change
+      - name: Update Helm values
         env:
-          IMAGE_TAG: ${{ inputs.image_tag }}
           ENVIRONMENT: ${{ inputs.environment }}
+          BACKEND_TAG: ${{ inputs.backend_image_tag }}
+          FRONTEND_TAG: ${{ inputs.frontend_image_tag }}
+        run: |
+          set -euo pipefail
+
+          FILE="helm-charts/spotify-app/environments/${ENVIRONMENT}/values.yaml"
+
+          if [[ ! -f "$FILE" ]]; then
+            echo "Values file not found: $FILE"
+            exit 1
+          fi
+
+          yq -i \
+            '.backend.image.tag = strenv(BACKEND_TAG) |
+             .frontend.image.tag = strenv(FRONTEND_TAG)' \
+            "$FILE"
+
+          echo "Updated $FILE"
+          yq '.backend.image.tag, .frontend.image.tag' "$FILE"
+
+      - name: Commit and push DEV values
+        if: inputs.environment == 'dev'
+        env:
           GIT_REF: ${{ inputs.git_ref }}
+          BACKEND_TAG: ${{ inputs.backend_image_tag }}
+          FRONTEND_TAG: ${{ inputs.frontend_image_tag }}
         run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add "helm-charts/spotify-app/environments/${ENVIRONMENT}/values.yaml"
+          git add "helm-charts/spotify-app/environments/dev/values.yaml"
 
           if git diff --cached --quiet; then
-            echo "No changes to commit."
+            echo "DEV Helm values already contain these image tags."
             exit 0
           fi
 
-          git commit -m "deploy: promote ${IMAGE_TAG} to ${ENVIRONMENT}"
+          git commit -m "deploy: update DEV image tags"
+
           git push origin "HEAD:${GIT_REF}"
+
+      - name: Create QA or PROD promotion Pull Request
+        if: inputs.environment == 'qa' || inputs.environment == 'prod'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITOPS_TOKEN }}
+          branch: promotion/${{ inputs.environment }}/${{ inputs.backend_image_tag }}-${{ inputs.frontend_image_tag }}
+          base: ${{ inputs.git_ref }}
+          delete-branch: true
+          add-paths: |
+            helm-charts/spotify-app/environments/${{ inputs.environment }}/values.yaml
+          commit-message: "deploy: promote images to ${{ inputs.environment }}"
+          title: "Promote images to ${{ inputs.environment }}"
+          body: |
+            ## GitOps Image Promotion
+
+            Environment: `${{ inputs.environment }}`
+            Backend image tag: `${{ inputs.backend_image_tag }}`
+            Frontend image tag: `${{ inputs.frontend_image_tag }}`
+
+            This PR promotes existing ECR images.
+            No new Docker images are built.

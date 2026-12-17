@@ -2,18 +2,15 @@
 name: CD - Development
 
 on:
-  # Automatic call from CI pipeline
   workflow_call:
     inputs:
       image_tag:
         required: true
         type: string
-
     secrets:
       GITOPS_TOKEN:
         required: true
 
-  # Manual trigger for emergency or redeployment
   workflow_dispatch:
     inputs:
       image_tag:
@@ -27,12 +24,11 @@ permissions:
 jobs:
   deploy-dev:
     name: Deploy to DEV
-
     uses: ./.github/workflows/reusable-gitops-promote.yml
-
     with:
       environment: dev
-      image_tag: ${{ inputs.image_tag }}
+      backend_image_tag: ${{ inputs.image_tag }}
+      frontend_image_tag: ${{ inputs.image_tag }}
       git_ref: development
-
-    secrets: inherit
+    secrets:
+      GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
