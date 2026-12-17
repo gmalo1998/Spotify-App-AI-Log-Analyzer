@@ -32,8 +32,8 @@ jobs:
 
     with:
       environment: dev
-      backend_image_tag: ${{ needs.build.outputs.backend_image_tag }}
-      frontend_image_tag: ${{ needs.build.outputs.frontend_image_tag }}
+      backend_image_tag: ${{ inputs.image_tag }}
+      frontend_image_tag: ${{ inputs.image_tag }}
       git_ref: development
 
     secrets: inherit
